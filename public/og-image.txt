@@ -1,0 +1,6 @@
+OG Image placeholder - generate 1200x630 with text "Get 100 backlinks and 5000 visitors in one click" + LaunchList logo + screenshot of dashboard. Use Figma or generate_image tool.
+
+Prompt for image generation:
+"Modern SaaS landing page hero, rocket launch, 100+ directory logos, dark mode, clean, Product Hunt style, 1200x630"
+
+Save as /public/og.png for openGraph.

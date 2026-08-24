@@ -1,0 +1,138 @@
+"use client"
+import { Directory } from "@/lib/directories"
+import { ProductProfile as ProfileType, generatePrefillUrl } from "@/lib/utils"
+import { Card, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { ExternalLink, Copy, Check, Clock, Sparkles, Link2 } from "lucide-react"
+import { useState } from "react"
+
+interface Props {
+  directory: Directory;
+  profile: ProfileType;
+  status: "todo" | "submitted" | "approved" | "rejected";
+  onStatusChange: (id: string, status: Props["status"]) => void;
+}
+
+export function DirectoryCard({ directory, profile, status, onStatusChange }: Props) {
+  const [copied, setCopied] = useState<string | null>(null)
+
+  const buildPrefillLink = () => {
+    if (directory.type !== "prefill" || !directory.paramMapping) return directory.submitUrl
+    const params: Record<string, string> = {
+      name: profile.name,
+      url: profile.url,
+      tagline: profile.tagline,
+      description: profile.description,
+      longDescription: profile.longDescription,
+    }
+    return generatePrefillUrl(directory.submitUrl, params, directory.paramMapping)
+  }
+
+  const prefillUrl = buildPrefillLink()
+
+  const copyBlock = () => {
+    const text = `Name: ${profile.name}
+URL: ${profile.url}
+Tagline: ${profile.tagline}
+Description: ${profile.description}
+Long Description: ${profile.longDescription}
+Categories: ${profile.categories}
+Twitter: ${profile.twitter}
+Pricing: ${profile.pricing}
+Logo: ${profile.logo}`
+    navigator.clipboard.writeText(text)
+    setCopied("block")
+    setTimeout(() => setCopied(null), 2000)
+  }
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(prefillUrl)
+    setCopied("link")
+    setTimeout(() => setCopied(null), 2000)
+  }
+
+  const statusColors = {
+    todo: "bg-zinc-100 text-zinc-700",
+    submitted: "bg-blue-100 text-blue-700",
+    approved: "bg-green-100 text-green-700",
+    rejected: "bg-red-100 text-red-700",
+  }
+
+  return (
+    <Card className={`overflow-hidden transition-all hover:shadow-md ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
+      <CardContent className="p-4">
+        <div className="flex justify-between items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold truncate">{directory.name}</h3>
+              <Badge variant="secondary" className="text-[10px]">DA {directory.da}</Badge>
+              {directory.free ? <Badge variant="outline" className="text-[10px]">Free</Badge> : <Badge className="text-[10px] bg-amber-500">Paid</Badge>}
+              {directory.type === "prefill" && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full"><Sparkles className="h-3 w-3" />1-Click Magic</span>}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{directory.description}</p>
+            <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1"><Link2 className="h-3 w-3" />{directory.traffic}</span>
+              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{directory.estimatedTimeSaved}m saved</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${statusColors[status]}`}>{status}</span>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 shrink-0">
+            <select value={status} onChange={e => onStatusChange(directory.id, e.target.value as any)} className="text-xs border rounded px-2 py-1 bg-white">
+              <option value="todo">Todo</option>
+              <option value="submitted">Submitted</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-3 flex gap-2">
+          {directory.type === "prefill" ? (
+            <>
+              <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" asChild>
+                <a href={prefillUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3 w-3 mr-1" />1-Click Submit
+                </a>
+              </Button>
+              <Button size="sm" variant="outline" className="h-8 px-2" onClick={copyLink}>
+                {copied === "link" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="secondary" className="flex-1 h-8" asChild>
+                <a href={directory.submitUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3 w-3 mr-1" />Open Form
+                </a>
+              </Button>
+              <Button size="sm" variant="outline" className="h-8" onClick={copyBlock}>
+                {copied === "block" ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
+                Copy
+              </Button>
+            </>
+          )}
+        </div>
+
+        {directory.type === "copy-paste" && (
+          <details className="mt-3">
+            <summary className="text-xs cursor-pointer text-muted-foreground hover:text-black">Show copy-paste block</summary>
+            <pre className="mt-2 text-[11px] bg-zinc-50 p-3 rounded border overflow-auto whitespace-pre-wrap">
+{`Name: ${profile.name}
+URL: ${profile.url}
+Tagline: ${profile.tagline}
+Description: ${profile.description}`}
+            </pre>
+          </details>
+        )}
+
+        {directory.type === "prefill" && (
+          <details className="mt-2">
+            <summary className="text-[11px] cursor-pointer text-muted-foreground">Prefill URL preview</summary>
+            <p className="mt-1 text-[10px] break-all bg-violet-50 p-2 rounded border text-violet-800">{prefillUrl}</p>
+          </details>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
