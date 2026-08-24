@@ -20,9 +20,11 @@ export function Header() {
           <Link href="/dashboard" className="text-sm font-medium hover:underline hidden sm:block">Dashboard</Link>
           <Link href="/pricing" className="text-sm font-medium hover:underline hidden sm:block">Pricing</Link>
           <Link href="/#directories" className="text-sm font-medium hover:underline hidden sm:block">Directories</Link>
-          <Button asChild size="sm" className="bg-black text-white hover:bg-black/90">
-            <Link href="/dashboard"><Sparkles className="mr-2 h-4 w-4" />Launch Now</Link>
-          </Button>
+          <Link href="/dashboard">
+            <Button size="sm" className="bg-black text-white hover:bg-black/90">
+              <Sparkles className="mr-2 h-4 w-4" />Launch Now
+            </Button>
+          </Link>
         </nav>
       </div>
     </header>

@@ -90,10 +90,8 @@ Logo: ${profile.logo}`
         <div className="mt-3 flex gap-2">
           {directory.type === "prefill" ? (
             <>
-              <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" asChild>
-                <a href={prefillUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3 w-3 mr-1" />1-Click Submit
-                </a>
+              <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" onClick={() => window.open(prefillUrl, "_blank")}>
+                <ExternalLink className="h-3 w-3 mr-1" />1-Click Submit
               </Button>
               <Button size="sm" variant="outline" className="h-8 px-2" onClick={copyLink}>
                 {copied === "link" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
@@ -101,10 +99,8 @@ Logo: ${profile.logo}`
             </>
           ) : (
             <>
-              <Button size="sm" variant="secondary" className="flex-1 h-8" asChild>
-                <a href={directory.submitUrl} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-3 w-3 mr-1" />Open Form
-                </a>
+              <Button size="sm" variant="secondary" className="flex-1 h-8" onClick={() => window.open(directory.submitUrl, "_blank")}>
+                <ExternalLink className="h-3 w-3 mr-1" />Open Form
               </Button>
               <Button size="sm" variant="outline" className="h-8" onClick={copyBlock}>
                 {copied === "block" ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
