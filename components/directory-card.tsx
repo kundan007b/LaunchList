@@ -1,10 +1,10 @@
 "use client"
 import { Directory } from "@/lib/directories"
-import { ProductProfile as ProfileType, generatePrefillUrl } from "@/lib/utils"
+import { ProductProfile as ProfileType, generatePrefillUrl, copyToClipboard } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ExternalLink, Copy, Check, Clock, Sparkles, Link2 } from "lucide-react"
+import { ExternalLink, Copy, Check, Clock, Sparkles, Link2, Lock } from "lucide-react"
 import { useState } from "react"
 
 interface Props {
@@ -12,9 +12,11 @@ interface Props {
   profile: ProfileType;
   status: "todo" | "submitted" | "approved" | "rejected";
   onStatusChange: (id: string, status: Props["status"]) => void;
+  isLocked?: boolean;
+  onLockedClick?: () => void;
 }
 
-export function DirectoryCard({ directory, profile, status, onStatusChange }: Props) {
+export function DirectoryCard({ directory, profile, status, onStatusChange, isLocked, onLockedClick }: Props) {
   const [copied, setCopied] = useState<string | null>(null)
 
   const buildPrefillLink = () => {
@@ -31,7 +33,7 @@ export function DirectoryCard({ directory, profile, status, onStatusChange }: Pr
 
   const prefillUrl = buildPrefillLink()
 
-  const copyBlock = () => {
+  const copyBlock = async () => {
     const text = `Name: ${profile.name}
 URL: ${profile.url}
 Tagline: ${profile.tagline}
@@ -41,15 +43,19 @@ Categories: ${profile.categories}
 Twitter: ${profile.twitter}
 Pricing: ${profile.pricing}
 Logo: ${profile.logo}`
-    navigator.clipboard.writeText(text)
-    setCopied("block")
-    setTimeout(() => setCopied(null), 2000)
+    const ok = await copyToClipboard(text)
+    if (ok) {
+      setCopied("block")
+      setTimeout(() => setCopied(null), 2000)
+    }
   }
 
-  const copyLink = () => {
-    navigator.clipboard.writeText(prefillUrl)
-    setCopied("link")
-    setTimeout(() => setCopied(null), 2000)
+  const copyLink = async () => {
+    const ok = await copyToClipboard(prefillUrl)
+    if (ok) {
+      setCopied("link")
+      setTimeout(() => setCopied(null), 2000)
+    }
   }
 
   const statusColors = {
@@ -59,8 +65,22 @@ Logo: ${profile.logo}`
     rejected: "bg-red-100 text-red-700",
   }
 
+  const handleSubmitClick = () => {
+    if (isLocked) {
+      onLockedClick?.()
+      return
+    }
+    const url = directory.type === "prefill" ? prefillUrl : directory.submitUrl
+    window.open(url, "_blank")
+  }
+
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-md ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
+    <Card className={`overflow-hidden transition-all hover:shadow-md relative ${isLocked ? "opacity-60" : ""} ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
+      {isLocked && (
+        <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
+          <Button size="sm" className="bg-black text-white" onClick={onLockedClick}><Lock className="h-3 w-3 mr-1" />Unlock $69</Button>
+        </div>
+      )}
       <CardContent className="p-4">
         <div className="flex justify-between items-start gap-3">
           <div className="flex-1 min-w-0">
@@ -78,7 +98,7 @@ Logo: ${profile.logo}`
             </div>
           </div>
           <div className="flex flex-col gap-1 shrink-0">
-            <select value={status} onChange={e => onStatusChange(directory.id, e.target.value as any)} className="text-xs border rounded px-2 py-1 bg-white">
+            <select value={status} onChange={e => onStatusChange(directory.id, e.target.value as any)} className="text-xs border rounded px-2 py-1 bg-white" disabled={isLocked}>
               <option value="todo">Todo</option>
               <option value="submitted">Submitted</option>
               <option value="approved">Approved</option>
@@ -88,26 +108,12 @@ Logo: ${profile.logo}`
         </div>
 
         <div className="mt-3 flex gap-2">
-          {directory.type === "prefill" ? (
-            <>
-              <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" onClick={() => window.open(prefillUrl, "_blank")}>
-                <ExternalLink className="h-3 w-3 mr-1" />1-Click Submit
-              </Button>
-              <Button size="sm" variant="outline" className="h-8 px-2" onClick={copyLink}>
-                {copied === "link" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button size="sm" variant="secondary" className="flex-1 h-8" onClick={() => window.open(directory.submitUrl, "_blank")}>
-                <ExternalLink className="h-3 w-3 mr-1" />Open Form
-              </Button>
-              <Button size="sm" variant="outline" className="h-8" onClick={copyBlock}>
-                {copied === "block" ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
-                Copy
-              </Button>
-            </>
-          )}
+          <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" onClick={handleSubmitClick}>
+            <ExternalLink className="h-3 w-3 mr-1" />{directory.type === "prefill" ? "1-Click Submit" : "Open Form"}
+          </Button>
+          <Button size="sm" variant="outline" className="h-8 px-2" onClick={directory.type === "prefill" ? copyLink : copyBlock} disabled={isLocked}>
+            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          </Button>
         </div>
 
         {directory.type === "copy-paste" && (

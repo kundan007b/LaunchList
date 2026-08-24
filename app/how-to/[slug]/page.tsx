@@ -5,9 +5,24 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, ExternalLink, CheckCircle } from "lucide-react"
+import type { Metadata } from "next"
 
 export function generateStaticParams() {
   return directories.map(d => ({ slug: d.id }))
+}
+
+export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
+  const dir = directories.find(d => d.id === params.slug)
+  if (!dir) return { title: "Not found" }
+  return {
+    title: `How to Submit to ${dir.name} - DA ${dir.da} Guide`,
+    description: `Step-by-step guide to submit your startup to ${dir.name}. DA ${dir.da}, ${dir.traffic}/mo traffic. Save ${dir.estimatedTimeSaved}m with LaunchList 1-click prefill.`,
+    keywords: [`submit to ${dir.name}`, `${dir.name} guide`, "startup directories", dir.name],
+    openGraph: {
+      title: `How to Submit to ${dir.name}`,
+      description: dir.description,
+    }
+  }
 }
 
 export default function HowToPage({ params }: { params: { slug: string } }) {
@@ -46,6 +61,22 @@ export default function HowToPage({ params }: { params: { slug: string } }) {
         <h3 className="font-bold mb-3">Other directories like {dir.name}</h3>
         <div className="flex gap-2 flex-wrap">{directories.filter(d => d.tier === dir.tier && d.id !== dir.id).slice(0,8).map(d => <Link key={d.id} href={`/how-to/${d.id}`}><Badge variant="outline" className="hover:bg-black hover:text-white cursor-pointer">{d.name}</Badge></Link>)}</div>
       </div>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          "name": `How to Submit to ${dir.name}`,
+          "description": dir.description,
+          "totalTime": `PT${dir.estimatedTimeSaved}M`,
+          "step": [
+            { "@type": "HowToStep", "name": "Prepare assets" },
+            { "@type": "HowToStep", "name": `Use LaunchList prefill for ${dir.name}` },
+            { "@type": "HowToStep", "name": `Customize for ${dir.name}` },
+            { "@type": "HowToStep", "name": "Submit and track" }
+          ]
+        })
+      }} />
     </div>
   )
 }

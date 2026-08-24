@@ -19,7 +19,8 @@ export function Header() {
         <nav className="flex items-center gap-2 sm:gap-4">
           <Link href="/dashboard" className="text-sm font-medium hover:underline hidden sm:block">Dashboard</Link>
           <Link href="/pricing" className="text-sm font-medium hover:underline hidden sm:block">Pricing</Link>
-          <Link href="/#directories" className="text-sm font-medium hover:underline hidden sm:block">Directories</Link>
+          <Link href="/affiliates" className="text-sm font-medium hover:underline hidden sm:block">Affiliates</Link>
+          <Link href="/auth" className="text-sm font-medium hover:underline hidden sm:block">Login</Link>
           <Link href="/dashboard">
             <Button size="sm" className="bg-black text-white hover:bg-black/90">
               <Sparkles className="mr-2 h-4 w-4" />Launch Now

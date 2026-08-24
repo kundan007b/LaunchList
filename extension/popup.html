@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { width: 320px; padding: 16px; font-family: sans-serif; }
+    .header { display: flex; align-items: center; gap: 8px; font-weight: bold; margin-bottom: 12px; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+    button { width: 100%; background: black; color: white; border: 0; padding: 10px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #333; }
+    .small { font-size: 11px; color: #6b7280; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">🚀 LaunchList Autofill</div>
+  <div class="card">
+    <div id="profile">Loading profile...</div>
+  </div>
+  <button id="fill">✨ Auto-fill this form</button>
+  <button id="open" style="background:white;color:black;border:1px solid #e5e7eb;margin-top:8px;">Open Dashboard</button>
+  <div class="small">Saves 20h. Get 100 backlinks. Works on Product Hunt, BetaList, etc. Profile synced from launchlist.com dashboard localStorage.</div>
+  <script src="popup.js"></script>
+</body>
+</html>
