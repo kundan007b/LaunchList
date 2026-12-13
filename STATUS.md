@@ -1,3 +1,5 @@
+> Historical audit from an earlier sprint, kept for reference. For the current state see `README.md`; for going live see `docs/LAUNCH.md`.
+
 # LaunchList — Working vs Not Working Audit (Updated)
 
 Date: 2025-08-24 — After "Fix everything I can" sprint. Build passes: 119 routes (was 114), tests 6/6.

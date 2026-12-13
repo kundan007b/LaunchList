@@ -14,13 +14,13 @@ One-page app but with App Router for SEO.
 MVP uses localStorage:
 - `launchlist_profile`: ProductProfile JSON
 - `launchlist_statuses`: Record<directoryId, status>
-- `launchlist_paid`: boolean (future)
+- `launchlist_paid`: "true" once the payment was confirmed (see `/api/checkout/verify`)
 
 No backend needed for demo. Upgrade path to Supabase:
 
 ```ts
-// lib/supabase.ts already has client
-// Add auth:
+// lib/supabase.ts loads the client on demand (only when configured)
+const supabase = await getSupabase()
 const { data, error } = await supabase.auth.signUp({ email, password })
 // Save profile:
 await supabase.from('profiles').upsert({ id: user.id, ...profile })

@@ -1,5 +1,7 @@
 # Launch Checklist - From 0 to $250/day
 
+> Marketing plan. For the technical go-live steps (Stripe, Vercel, domain, Search Console) see `docs/LAUNCH.md`.
+
 ## Week 0: Build
 - [x] Scaffold Next.js + Tailwind + Shadcn
 - [x] Build directory database 100+ sites
@@ -20,7 +22,7 @@
 - [ ] Prepare PH assets: logo 240x240, gallery 1270x760 x5, video demo 60s
 - [ ] Write PH tagline, description, first comment story
 - [ ] Find hunter or self-hunt Tuesday/Wednesday 00:01 PST
-- [ ] Create discount code PH50 for $34 (Stripe coupon)
+- [ ] Create discount code PH50 for $34 (Stripe coupon + promotion code; checkout accepts promotion codes)
 - [ ] Launch day: post on Twitter, LinkedIn, Indie Hackers, Reddit every 2h
 - [ ] Goal: Top 5 Product of Day
 
