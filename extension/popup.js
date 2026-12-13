@@ -1,11 +1,23 @@
+// Set this to your live site before publishing the extension.
+const DASHBOARD_URL = 'https://launchlist.com/dashboard'
+
+function line(text, small) {
+  const span = document.createElement(small ? 'span' : 'strong')
+  span.textContent = text || ''
+  if (small) span.style.fontSize = '11px'
+  return span
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const profileEl = document.getElementById('profile')
   const result = await chrome.storage.local.get(['launchlist_profile'])
   const profile = result.launchlist_profile
+  profileEl.textContent = ''
   if (profile) {
-    profileEl.innerHTML = `<strong>${profile.name}</strong><br><span style="font-size:11px">${profile.url}<br>${profile.tagline}</span>`
+    // textContent, never innerHTML: profile values are user data.
+    profileEl.append(line(profile.name), document.createElement('br'), line(profile.url, true), document.createElement('br'), line(profile.tagline, true))
   } else {
-    profileEl.innerHTML = `No profile found. <br><span style="font-size:11px">Go to launchlist.com/dashboard and save your profile, then it will sync here.</span>`
+    profileEl.append('No profile found.', document.createElement('br'), line('Open your LaunchList dashboard and save your profile, then it will sync here.', true))
   }
 
   document.getElementById('fill').addEventListener('click', async () => {
@@ -15,6 +27,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   document.getElementById('open').addEventListener('click', () => {
-    chrome.tabs.create({ url: 'https://launchlist.com/dashboard' })
+    chrome.tabs.create({ url: DASHBOARD_URL })
   })
 })

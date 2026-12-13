@@ -3,6 +3,8 @@ import { useEffect, useState } from "react"
 import { ProfileForm } from "@/components/profile-form"
 import { DashboardView } from "@/components/dashboard"
 import { ProductProfile, isPaidReturn, setPaidUser, withProfileDefaults } from "@/lib/utils"
+import { verifyPayment } from "@/lib/stripe"
+import { getContactEmail } from "@/lib/site"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import Link from "next/link"
@@ -12,14 +14,26 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<ProductProfile | null>(null)
   const [showEdit, setShowEdit] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  const [justPaid, setJustPaid] = useState(false)
+  const [payment, setPayment] = useState<{ state: "none" | "checking" | "paid" | "failed"; message?: string }>({ state: "none" })
+  const [paidVersion, setPaidVersion] = useState(0)
 
   useEffect(() => {
-    // Coming back from Stripe (success_url or Payment Link redirect): unlock and tidy the URL.
-    if (isPaidReturn(window.location.search)) {
-      setPaidUser(true)
-      setJustPaid(true)
+    // Coming back from Stripe (success_url or Payment Link redirect): confirm the payment with
+    // the server, unlock, and tidy the URL.
+    const search = window.location.search
+    if (isPaidReturn(search)) {
+      const sessionId = new URLSearchParams(search).get("session_id") || ""
       window.history.replaceState(null, "", window.location.pathname)
+      setPayment({ state: "checking" })
+      verifyPayment(sessionId).then(result => {
+        if (result.paid) {
+          setPaidUser(true)
+          setPaidVersion(v => v + 1)
+          setPayment({ state: "paid" })
+        } else {
+          setPayment({ state: "failed", message: result.message })
+        }
+      })
     }
     const saved = localStorage.getItem("launchlist_profile")
     if (saved) {
@@ -62,13 +76,19 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {justPaid && (
-        <Card className="mb-6 border-green-200 bg-green-50"><CardContent className="p-4 text-sm"><strong>Payment received.</strong> All directories are unlocked on this browser.</CardContent></Card>
+      {payment.state === "checking" && (
+        <Card className="mb-6" role="status"><CardContent className="p-4 text-sm">Confirming your payment with Stripe...</CardContent></Card>
+      )}
+      {payment.state === "paid" && (
+        <Card className="mb-6 border-green-200 bg-green-50" role="status"><CardContent className="p-4 text-sm"><strong>Payment received.</strong> All directories are unlocked on this browser.</CardContent></Card>
+      )}
+      {payment.state === "failed" && (
+        <Card className="mb-6 border-red-200 bg-red-50" role="alert"><CardContent className="p-4 text-sm"><strong>We could not confirm your payment.</strong> {payment.message} If you were charged, {getContactEmail() ? <>email <a className="underline" href={`mailto:${getContactEmail()}`}>{getContactEmail()}</a></> : "contact us using the support details on your Stripe receipt"} and we will sort it out.</CardContent></Card>
       )}
 
       <Card className="mb-6 border-dashed"><CardContent className="p-4 flex flex-col md:flex-row gap-4 text-sm"><div className="flex-1"><strong>Pro Tip:</strong> Start with Tier 1 giants. Product Hunt launch = 2000+ visitors if you hit top 5. Then blast Tier 2-4 for SEO backlinks.</div><div className="text-xs text-muted-foreground">💡 1-Click Magic = prefilled via query params. Copy-Paste = perfect block formatted for that site.</div></CardContent></Card>
 
-      <DashboardView profile={profile} />
+      <DashboardView key={paidVersion} profile={profile} />
     </div>
   )
 }

@@ -72,3 +72,34 @@ describe('DashboardView free plan', () => {
     expect(buttons(c, 'Unlock $69').length).toBe(0)
   })
 })
+
+describe('Paywall dialog', () => {
+  it('opens as an accessible dialog and closes with Escape', () => {
+    const c = render(<DashboardView profile={profile} />)
+    act(() => { buttons(c, 'Unlock all')[0].click() })
+    const dialog = c.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog).toBeTruthy()
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toContain('Unlock all')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(c.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('has a labelled close button', () => {
+    const c = render(<DashboardView profile={profile} />)
+    act(() => { buttons(c, 'Unlock all')[0].click() })
+    const close = c.querySelector('[role="dialog"] button[aria-label="Close"]') as HTMLButtonElement
+    act(() => { close.click() })
+    expect(c.querySelector('[role="dialog"]')).toBeNull()
+  })
+})
+
+describe('Dashboard controls have accessible names', () => {
+  it('labels the search box and every select', () => {
+    const c = render(<DashboardView profile={profile} />)
+    for (const el of Array.from(c.querySelectorAll('select, input'))) {
+      expect(el.getAttribute('aria-label') || el.id, el.outerHTML.slice(0, 80)).toBeTruthy()
+    }
+  })
+})

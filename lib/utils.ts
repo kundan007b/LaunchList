@@ -145,3 +145,20 @@ export function withProfileDefaults(p: Partial<ProductProfile> | null | undefine
 export function slugify(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "launchlist"
 }
+
+export const PROFILE_STORAGE_KEY = "launchlist_profile"
+export const STATUS_STORAGE_KEY = "launchlist_statuses"
+
+/** The profile saved in this browser, or null if there is none (or it is unreadable). */
+export function loadSavedProfile(): ProductProfile | null {
+  if (typeof window === "undefined") return null
+  try {
+    const saved = localStorage.getItem(PROFILE_STORAGE_KEY)
+    if (!saved) return null
+    const parsed = JSON.parse(saved)
+    if (!parsed || typeof parsed !== "object") return null
+    return withProfileDefaults(parsed)
+  } catch {
+    return null
+  }
+}

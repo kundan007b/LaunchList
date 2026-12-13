@@ -1,20 +1,22 @@
 import { MetadataRoute } from 'next'
 import { directories } from '@/lib/directories'
+import { getSiteUrl } from '@/lib/site'
 
+// Public, indexable pages only. /dashboard and /auth are personal pages (noindex).
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://launchlist.com'
-  
-  const staticRoutes = [
-    { url: `${base}/`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 1 },
-    { url: `${base}/dashboard`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.9 },
-    { url: `${base}/pricing`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.8 },
-    { url: `${base}/affiliates`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.6 },
+  const base = getSiteUrl()
+  const lastModified = new Date()
+
+  const staticRoutes: MetadataRoute.Sitemap = [
+    { url: `${base}/`, lastModified, changeFrequency: 'weekly', priority: 1 },
+    { url: `${base}/pricing`, lastModified, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${base}/affiliates`, lastModified, changeFrequency: 'monthly', priority: 0.5 },
   ]
 
-  const directoryRoutes = directories.map(dir => ({
+  const directoryRoutes: MetadataRoute.Sitemap = directories.map(dir => ({
     url: `${base}/how-to/${dir.id}`,
-    lastModified: new Date(),
-    changeFrequency: 'monthly' as const,
+    lastModified,
+    changeFrequency: 'monthly',
     priority: 0.7,
   }))
 

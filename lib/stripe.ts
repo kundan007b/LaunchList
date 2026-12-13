@@ -28,3 +28,17 @@ export async function startCheckout(fetchImpl: typeof fetch = fetch): Promise<Ch
     return { kind: "error", message: `Could not reach checkout: ${e?.message || e}` }
   }
 }
+
+export type VerifyResult = { paid: true } | { paid: false; message: string }
+
+/** Asks the server to confirm a finished checkout (see /api/checkout/verify). */
+export async function verifyPayment(sessionId: string, fetchImpl: typeof fetch = fetch): Promise<VerifyResult> {
+  try {
+    const res = await fetchImpl("/api/checkout/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId }) })
+    const data = await res.json().catch(() => ({}))
+    if (data?.paid === true) return { paid: true }
+    return { paid: false, message: data?.error || "We could not confirm this payment." }
+  } catch (e: any) {
+    return { paid: false, message: `Could not reach the server to confirm the payment: ${e?.message || e}` }
+  }
+}

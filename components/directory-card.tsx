@@ -83,7 +83,7 @@ export function DirectoryCard({ directory, profile, status, onStatusChange, isLo
     <Card className={`overflow-hidden transition-all hover:shadow-md relative ${isLocked ? "opacity-60" : ""} ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
       {isLocked && (
         <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
-          <Button size="sm" className="bg-black text-white" onClick={onLockedClick}><Lock className="h-3 w-3 mr-1" />Unlock $69</Button>
+          <Button size="sm" className="bg-black text-white" onClick={onLockedClick} aria-label={`Unlock ${directory.name} ($69 for all directories)`}><Lock className="h-3 w-3 mr-1" aria-hidden="true" />Unlock $69</Button>
         </div>
       )}
       <CardContent className="p-4">
@@ -92,8 +92,8 @@ export function DirectoryCard({ directory, profile, status, onStatusChange, isLo
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold truncate">{directory.name}</h3>
               <Badge variant="secondary" className="text-[10px]">DA {directory.da}</Badge>
-              {directory.free ? <Badge variant="outline" className="text-[10px]">Free</Badge> : <Badge className="text-[10px] bg-amber-500">Paid</Badge>}
-              {directory.type === "prefill" && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full"><Sparkles className="h-3 w-3" />1-Click Magic</span>}
+              {directory.free ? <Badge variant="outline" className="text-[10px]">Free</Badge> : <Badge className="text-[10px] bg-amber-100 text-amber-900 hover:bg-amber-100">Paid listing</Badge>}
+              {directory.type === "prefill" && <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full"><Sparkles className="h-3 w-3" aria-hidden="true" />1-Click</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{directory.description}</p>
             <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground">
@@ -103,7 +103,7 @@ export function DirectoryCard({ directory, profile, status, onStatusChange, isLo
             </div>
           </div>
           <div className="flex flex-col gap-1 shrink-0">
-            <select value={status} onChange={e => onStatusChange(directory.id, e.target.value as any)} className="text-xs border rounded px-2 py-1 bg-white" disabled={isLocked}>
+            <select aria-label={`Status for ${directory.name}`} value={status} onChange={e => onStatusChange(directory.id, e.target.value as any)} className="text-xs border rounded px-2 py-1 bg-white" disabled={isLocked}>
               <option value="todo">Todo</option>
               <option value="submitted">Submitted</option>
               <option value="approved">Approved</option>

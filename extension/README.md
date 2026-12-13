@@ -20,4 +20,4 @@ Scaffold for auto-filling directory forms.
 - Add badge count of filled forms
 - Publish to Chrome Web Store
 
-Icons: generate 16,48,128 from app/icon.png
+Icons (icon16/48/128.png) are resized from app/icon.png. Before publishing, set your live domain in `background.js` (LAUNCHLIST_ORIGINS) and `popup.js` (DASHBOARD_URL).

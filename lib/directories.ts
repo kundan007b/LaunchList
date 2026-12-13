@@ -1700,10 +1700,10 @@ export const directories: Directory[] = [
 ];
 
 export const tierInfo = {
-  giants: { label: "Tier 1: The Giants", color: "bg-amber-500", desc: "Must-submit. Highest traffic + DA. Expect 2-5k visitors." },
+  giants: { label: "Tier 1: The Giants", color: "bg-amber-500", desc: "Must-submit. Highest traffic and domain authority. Start here." },
   "saas-ai": { label: "Tier 2: SaaS / AI Directories", color: "bg-violet-500", desc: "High-intent SaaS & AI users. Great backlinks." },
   "indie-dev": { label: "Tier 3: Dev / Indie", color: "bg-emerald-500", desc: "Indie hackers & developers. Fast approval, community love." },
-  niche: { label: "Tier 4: Niche & Aggregators", color: "bg-slate-500", desc: "Long-tail SEO. Stack 50+ easy backlinks." },
+  niche: { label: "Tier 4: Niche & Aggregators", color: "bg-slate-500", desc: "Long-tail SEO. Quick submissions for extra backlinks." },
 };
 
 export const totalDirectories = directories.length;

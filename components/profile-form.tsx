@@ -114,7 +114,7 @@ export function ProfileForm({ onSubmit, initial }: Props) {
   return (
     <Card id="profile-form-top" className="shadow-lg border-2 scroll-mt-20">
       <CardHeader>
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
           <div>
             <CardTitle className="flex items-center gap-2 text-2xl"><Rocket className="h-6 w-6" /> Your Product Profile</CardTitle>
             <CardDescription>Fill this once and every directory link is pre-filled for you. Only the fields marked * are required. Saved in this browser when you press Save.</CardDescription>
@@ -129,25 +129,25 @@ export function ProfileForm({ onSubmit, initial }: Props) {
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="name">Product Name *</Label>
-            <Input id="name" value={profile.name} onChange={e => handleChange("name", e.target.value)} placeholder="Acme Analytics" className={errors.name ? "border-red-500" : ""} />
+            <Input id="name" autoComplete="organization" value={profile.name} onChange={e => handleChange("name", e.target.value)} placeholder="Acme Analytics" aria-invalid={!!errors.name} className={errors.name ? "border-red-500" : ""} />
             {errors.name && <p className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.name}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="url">Website URL *</Label>
-            <Input id="url" value={profile.url} onChange={e => handleChange("url", e.target.value)} placeholder="https://yourdomain.com" className={errors.url ? "border-red-500" : ""} onBlur={e => { if(isValidUrl(e.target.value)) handleChange("url", normalizeUrl(e.target.value)) }} />
+            <Input id="url" type="url" inputMode="url" autoComplete="url" value={profile.url} onChange={e => handleChange("url", e.target.value)} placeholder="https://yourdomain.com" aria-invalid={!!errors.url} className={errors.url ? "border-red-500" : ""} onBlur={e => { if(isValidUrl(e.target.value)) handleChange("url", normalizeUrl(e.target.value)) }} />
             {errors.url ? <p className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.url}</p> : <p className="text-xs text-muted-foreground">Auto-normalizes to https://</p>}
           </div>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="tagline">Tagline (10 words max) *</Label>
-          <Input id="tagline" value={profile.tagline} onChange={e => handleChange("tagline", e.target.value)} placeholder="The fastest way to launch your startup" maxLength={80} className={errors.tagline ? "border-red-500" : ""} />
+          <Input id="tagline" value={profile.tagline} onChange={e => handleChange("tagline", e.target.value)} placeholder="The fastest way to launch your startup" maxLength={80} aria-invalid={!!errors.tagline} className={errors.tagline ? "border-red-500" : ""} />
           <p className="text-xs text-muted-foreground">{profile.tagline.length}/80 characters {errors.tagline && <span className="text-red-500">- {errors.tagline}</span>}</p>
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="description">Short Description (for directories) *</Label>
-          <Textarea id="description" value={profile.description} onChange={e => handleChange("description", e.target.value)} placeholder="What does your product do?" rows={3} maxLength={300} className={errors.description ? "border-red-500" : ""} />
+          <Textarea id="description" value={profile.description} onChange={e => handleChange("description", e.target.value)} placeholder="What does your product do?" rows={3} maxLength={300} aria-invalid={!!errors.description} className={errors.description ? "border-red-500" : ""} />
           <p className="text-xs text-muted-foreground">{profile.description.length}/300 - used for 1-click prefill magic {errors.description && <span className="text-red-500">- {errors.description}</span>}</p>
         </div>
 
@@ -158,16 +158,16 @@ export function ProfileForm({ onSubmit, initial }: Props) {
 
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label>Logo</Label>
+            <Label htmlFor="logo">Logo</Label>
             <div className="flex gap-3 items-start">
               <div className="h-16 w-16 rounded-lg border bg-zinc-50 flex items-center justify-center overflow-hidden shrink-0">
-                {logoPreview ? <img src={logoPreview} alt="logo" className="h-full w-full object-cover" onError={() => setLogoPreview(null)} /> : <Upload className="h-6 w-6 text-muted-foreground" />}
+                {logoPreview ? <img src={logoPreview} alt="Logo preview" className="h-full w-full object-cover" onError={() => setLogoPreview(null)} /> : <Upload className="h-6 w-6 text-muted-foreground" />}
               </div>
               <div className="flex-1 space-y-2">
-                <Input value={profile.logo} onChange={e => { handleChange("logo", e.target.value); setLogoPreview(e.target.value) }} placeholder="https://.../logo.png" />
+                <Input id="logo" value={profile.logo} onChange={e => { handleChange("logo", e.target.value); setLogoPreview(e.target.value) }} placeholder="https://.../logo.png" />
                 <div className="flex gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Upload className="h-3 w-3 mr-1" />Upload (max 2MB)</Button>
-                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+                  <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label="Upload logo image" tabIndex={-1} onChange={handleFileUpload} />
                 </div>
                 {errors.logo && <p className="text-xs text-red-500">{errors.logo}</p>}
                 <p className="text-xs text-muted-foreground">URL or upload. Stored as data URL if uploaded (local only).</p>
@@ -203,7 +203,7 @@ export function ProfileForm({ onSubmit, initial }: Props) {
           </Button>
         </div>
 
-        {Object.keys(errors).length > 0 && <p className="text-sm text-center text-red-500 flex items-center justify-center gap-1"><AlertCircle className="h-4 w-4" />Please fix the highlighted fields above.</p>}
+        {Object.keys(errors).length > 0 && <p role="alert" className="text-sm text-center text-red-500 flex items-center justify-center gap-1"><AlertCircle className="h-4 w-4" />Please fix the highlighted fields above.</p>}
         <p className="text-xs text-center text-muted-foreground">Saved in this browser only. Clearing your browser data removes it, so use Export on the dashboard to keep a backup.</p>
       </CardContent>
     </Card>

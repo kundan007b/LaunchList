@@ -8,8 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
+import { PaywallDialog } from "@/components/paywall-dialog"
 import { Search, Filter, Trophy, Rocket, CheckCircle, Clock, BarChart3, ExternalLink, Lock } from "lucide-react"
-import Link from "next/link"
 
 type Status = "todo" | "submitted" | "approved" | "rejected"
 
@@ -130,7 +130,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       </div>
 
       {/* Progress */}
-      <div className="w-full bg-zinc-100 rounded-full h-3 overflow-hidden">
+      <div className="w-full bg-zinc-100 rounded-full h-3 overflow-hidden" role="progressbar" aria-label="Directories submitted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
         <div className="h-full bg-black transition-all duration-500" style={{ width: `${progress}%` }} />
       </div>
 
@@ -140,7 +140,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
           <CardContent className="p-4 flex flex-col md:flex-row justify-between items-center gap-3">
             <div className="flex items-center gap-2 text-sm">
               <Lock className="h-4 w-4" />
-              <span><strong>Free plan:</strong> the first {freeLimit} directories (the Tier 1 giants) are unlocked. <strong>Unlock all {stats.total} for $69 lifetime.</strong></span>
+              <span><strong>Free plan:</strong> the first {freeLimit} directories (Tier 1 giants) are unlocked. <strong>Unlock all {stats.total} for $69 lifetime.</strong></span>
             </div>
             <div className="flex gap-2">
               <Button size="sm" className="bg-black text-white" onClick={() => setShowPaywall(true)}>Unlock all</Button>
@@ -152,7 +152,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       {notice && (
         <div role="status" className="flex justify-between items-center gap-3 rounded-md border bg-zinc-50 px-4 py-2 text-sm">
           <span>{notice}</span>
-          <button className="text-xs underline" onClick={() => setNotice("")}>Dismiss</button>
+          <button type="button" className="text-xs underline" onClick={() => setNotice("")}>Dismiss</button>
         </div>
       )}
 
@@ -161,22 +161,22 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
         <CardContent className="p-4 flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search directories..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+            <Input type="search" aria-label="Search directories" placeholder="Search directories..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
           </div>
           <div className="flex gap-2 flex-wrap">
-            <select value={tierFilter} onChange={e => setTierFilter(e.target.value as any)} className="border rounded-md px-3 py-2 text-sm bg-white">
+            <select aria-label="Filter by tier" value={tierFilter} onChange={e => setTierFilter(e.target.value as any)} className="border rounded-md px-3 py-2 text-sm bg-white">
               <option value="all">All Tiers</option>
               <option value="giants">Tier 1: Giants</option>
               <option value="saas-ai">Tier 2: SaaS/AI</option>
               <option value="indie-dev">Tier 3: Dev/Indie</option>
               <option value="niche">Tier 4: Niche</option>
             </select>
-            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value as any)} className="border rounded-md px-3 py-2 text-sm bg-white">
+            <select aria-label="Filter by submission type" value={typeFilter} onChange={e => setTypeFilter(e.target.value as any)} className="border rounded-md px-3 py-2 text-sm bg-white">
               <option value="all">All Types</option>
               <option value="prefill">✨ 1-Click Magic</option>
               <option value="copy-paste">Copy-Paste</option>
             </select>
-            <Button variant={showOnlyTodo ? "default" : "outline"} size="sm" onClick={() => setShowOnlyTodo(!showOnlyTodo)} className="h-10">
+            <Button aria-pressed={showOnlyTodo} variant={showOnlyTodo ? "default" : "outline"} size="sm" onClick={() => setShowOnlyTodo(!showOnlyTodo)} className="h-10">
               <Filter className="h-4 w-4 mr-2" />Todo only
             </Button>
             <Button variant="secondary" size="sm" onClick={handleBulkOpen} className="h-10">
@@ -215,32 +215,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
         <Card><CardContent className="p-12 text-center text-muted-foreground space-y-3"><p>No directories match your filters.</p><Button variant="outline" size="sm" onClick={() => { setSearch(""); setTierFilter("all"); setTypeFilter("all"); setShowOnlyTodo(false) }}>Clear filters</Button></CardContent></Card>
       )}
 
-      {/* Paywall Modal */}
-      {showPaywall && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <Card className="max-w-md w-full">
-            <CardContent className="p-6">
-              <h3 className="font-bold text-xl flex items-center gap-2"><Lock className="h-5 w-5" />Unlock 100+ Directories</h3>
-              <p className="text-sm text-muted-foreground mt-2">The free plan unlocks the first {freeLimit} directories. Get lifetime access to all of them for $69, paid once. Includes directories added later.</p>
-              <ul className="mt-4 space-y-2 text-sm">
-                <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />Unlimited 1-Click Magic links</li>
-                <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />Progress tracking + export</li>
-                <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />Lifetime updates (15 new dirs/mo)</li>
-                <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />7-day money-back guarantee</li>
-              </ul>
-              <div className="mt-6 flex gap-2">
-                <Button className="flex-1 bg-black text-white" onClick={handleUnlock} disabled={checkoutState.busy}>{checkoutState.busy ? "Opening checkout..." : "Unlock for $69"}</Button>
-                <Button variant="outline" onClick={() => setShowPaywall(false)}>Close</Button>
-              </div>
-              {checkoutState.error && <p className="text-xs text-red-600 mt-3">{checkoutState.error}</p>}
-              <p className="text-xs text-center text-muted-foreground mt-3">Secure payment by Stripe. You come back here unlocked after paying.</p>
-              <div className="mt-3 text-center">
-                <Link href="/pricing" className="text-xs underline">View pricing page</Link> • <Link href="/affiliates" className="text-xs underline">Affiliates earn 30%</Link>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <PaywallDialog open={showPaywall} onClose={() => setShowPaywall(false)} onUnlock={handleUnlock} busy={checkoutState.busy} error={checkoutState.error} total={stats.total} freeLimit={freeLimit} />
 
       {/* Bulk actions */}
       <Card className="bg-black text-white">
