@@ -1,7 +1,8 @@
 "use client"
-import { useCallback, useEffect, useState, useMemo } from "react"
+import { useCallback, useEffect, useRef, useState, useMemo } from "react"
 import { directories, tierInfo, Tier, totalTimeSaved } from "@/lib/directories"
-import { ProductProfile, generatePrefillUrl, isPaidUser, setPaidUser, FREE_DIRECTORY_LIMIT, slugify } from "@/lib/utils"
+import { ProductProfile, generatePrefillUrl, isPaidUser, setPaidUser, FREE_DIRECTORY_LIMIT, slugify, PROFILE_STORAGE_KEY, STATUS_STORAGE_KEY } from "@/lib/utils"
+import { parseBackup } from "@/lib/backup"
 import { startCheckout } from "@/lib/stripe"
 import { DirectoryCard } from "@/components/directory-card"
 import { Badge } from "@/components/ui/badge"
@@ -9,16 +10,24 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { PaywallDialog } from "@/components/paywall-dialog"
-import { Search, Filter, Trophy, Rocket, CheckCircle, Clock, BarChart3, ExternalLink, Lock } from "lucide-react"
+import { Search, Filter, Trophy, Rocket, CheckCircle, Clock, BarChart3, ExternalLink, Lock, ArrowDown, Download, Upload, X } from "lucide-react"
 
 type Status = "todo" | "submitted" | "approved" | "rejected"
+const HELP_HIDDEN_KEY = "launchlist_hide_help"
+const allIds = new Set(directories.map(d => d.id))
 
 // Directories a free user can open: the first FREE_DIRECTORY_LIMIT in the list. Computed once
 // instead of searching the whole list for every card on every render.
 const freeIds = new Set(directories.slice(0, FREE_DIRECTORY_LIMIT).map(d => d.id))
 const TIERS: Tier[] = ["giants", "saas-ai", "indie-dev", "niche"]
 
-export function DashboardView({ profile }: { profile: ProductProfile }) {
+interface Props {
+  profile: ProductProfile
+  /** Called when a backup is imported, with the profile from the file. */
+  onProfileChange?: (profile: ProductProfile) => void
+}
+
+export function DashboardView({ profile, onProfileChange }: Props) {
   const [statuses, setStatuses] = useState<Record<string, Status>>({})
   const [search, setSearch] = useState("")
   const [tierFilter, setTierFilter] = useState<Tier | "all">("all")
@@ -28,27 +37,42 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
   const [showPaywall, setShowPaywall] = useState(false)
   const [checkoutState, setCheckoutState] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" })
   const [notice, setNotice] = useState("")
+  const [savedFlash, setSavedFlash] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
+  const importRef = useRef<HTMLInputElement>(null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>()
 
   useEffect(() => {
-    const saved = localStorage.getItem("launchlist_statuses")
+    const saved = localStorage.getItem(STATUS_STORAGE_KEY)
     if (saved) {
       try { setStatuses(JSON.parse(saved)) } catch {}
     }
     setPaid(isPaidUser())
+    setShowHelp(localStorage.getItem(HELP_HIDDEN_KEY) !== "true")
+    return () => clearTimeout(flashTimer.current)
   }, [])
 
   const saveStatuses = (newStatuses: Record<string, Status>) => {
     setStatuses(newStatuses)
-    localStorage.setItem("launchlist_statuses", JSON.stringify(newStatuses))
+    localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(newStatuses))
+  }
+
+  const toggleHelp = (show: boolean) => {
+    setShowHelp(show)
+    localStorage.setItem(HELP_HIDDEN_KEY, show ? "false" : "true")
   }
 
   // Stable callbacks so memoized cards only re-render when their own data changes.
   const handleStatusChange = useCallback((id: string, status: Status) => {
     setStatuses(prev => {
       const updated = { ...prev, [id]: status }
-      localStorage.setItem("launchlist_statuses", JSON.stringify(updated))
+      localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(updated))
       return updated
     })
+    // Brief "Saved" confirmation so people know they don't need to press anything.
+    setSavedFlash(true)
+    clearTimeout(flashTimer.current)
+    flashTimer.current = setTimeout(() => setSavedFlash(false), 2500)
   }, [])
 
   const openPaywall = useCallback(() => setShowPaywall(true), [])
@@ -138,6 +162,49 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
   const progress = stats.total ? Math.round((stats.submitted / stats.total) * 100) : 0
   const freeLimit = FREE_DIRECTORY_LIMIT
 
+  // The first directory (in priority order) the user can open and hasn't handled yet.
+  const nextUp = useMemo(
+    () => directories.find(d => (paid || freeIds.has(d.id)) && (statuses[d.id] || "todo") === "todo"),
+    [paid, statuses]
+  )
+
+  const showDirectory = (id: string) => {
+    // Make sure the card is visible, then scroll to it and move keyboard focus there.
+    setSearch(""); setTierFilter("all"); setTypeFilter("all"); setShowOnlyTodo(false)
+    setTimeout(() => {
+      const el = document.getElementById(`dir-${id}`)
+      el?.scrollIntoView({ behavior: "smooth", block: "center" })
+      el?.focus({ preventScroll: true })
+    }, 0)
+  }
+
+  const exportProgress = () => {
+    const data = JSON.stringify({ profile, statuses }, null, 2)
+    const blob = new Blob([data], { type: "application/json" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `${slugify(profile.name)}-launchlist-backup.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const importProgress = async (file: File | undefined) => {
+    if (importRef.current) importRef.current.value = ""
+    if (!file) return
+    const result = parseBackup(await file.text(), allIds)
+    if ("error" in result) {
+      setNotice(result.error)
+      return
+    }
+    if (!confirm(`Replace your current profile and progress with the backup for "${result.profile.name}"?`)) return
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(result.profile))
+    saveStatuses(result.statuses)
+    onProfileChange?.(result.profile)
+    const count = Object.keys(result.statuses).length
+    setNotice(`Backup imported: ${result.profile.name}, ${count} director${count === 1 ? "y" : "ies"} with a status.${result.skipped ? ` ${result.skipped} unknown entr${result.skipped === 1 ? "y was" : "ies were"} skipped.` : ""}`)
+  }
+
   return (
     <div className="space-y-6">
       {/* Stats bar */}
@@ -152,6 +219,36 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       <div className="w-full bg-zinc-100 rounded-full h-3 overflow-hidden" role="progressbar" aria-label="Directories submitted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
         <div className="h-full bg-black transition-all duration-500" style={{ width: `${progress}%` }} />
       </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+        {nextUp ? (
+          <p><span className="text-muted-foreground">Next up:</span> <strong>{nextUp.name}</strong> <span className="text-muted-foreground">({tierInfo[nextUp.tier].label})</span>{" "}
+            <button type="button" className="inline-flex items-center gap-1 underline font-medium" onClick={() => showDirectory(nextUp.id)}>Show me<ArrowDown className="h-3 w-3" aria-hidden="true" /></button>
+          </p>
+        ) : stats.todo === 0 ? (
+          <p><strong>All done.</strong> Every directory has a status. Check back on the submitted ones and mark them Approved when they go live.</p>
+        ) : (
+          <p>You've handled all {freeLimit} free directories. <button type="button" className="underline font-medium" onClick={openPaywall}>Unlock the other {stats.total - freeLimit}</button></p>
+        )}
+        <p aria-live="polite" className="text-xs text-muted-foreground min-h-[1rem]">{savedFlash ? "✓ Saved in this browser" : "Progress saves automatically in this browser"}</p>
+      </div>
+
+      {showHelp ? (
+        <Card className="border-dashed">
+          <CardContent className="p-4 text-sm">
+            <div className="flex justify-between items-start gap-3">
+              <h2 className="font-semibold">How to use this dashboard</h2>
+              <button type="button" onClick={() => toggleHelp(false)} className="text-muted-foreground hover:text-black rounded p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Hide the how-to guide"><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>
+            <ol className="mt-2 grid md:grid-cols-3 gap-3 text-muted-foreground list-decimal list-inside">
+              <li><strong className="text-black">Open a directory.</strong> <em>1-Click Submit</em> opens its form with your details filled in. <em>Open Form</em> opens a plain form: use the copy button for your details.</li>
+              <li><strong className="text-black">Check and send the form</strong> on the directory's site. Some ask you to sign up or solve a CAPTCHA first.</li>
+              <li><strong className="text-black">Set the card to Submitted.</strong> When your listing goes live, set it to Approved. Start with Tier 1, the biggest sites.</li>
+            </ol>
+          </CardContent>
+        </Card>
+      ) : (
+        <button type="button" onClick={() => toggleHelp(true)} className="text-xs underline text-muted-foreground">Show how to use this dashboard</button>
+      )}
 
       {/* Paid gate banner */}
       {!paid && (
@@ -198,7 +295,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
             <Button aria-pressed={showOnlyTodo} variant={showOnlyTodo ? "default" : "outline"} size="sm" onClick={() => setShowOnlyTodo(!showOnlyTodo)} className="h-10">
               <Filter className="h-4 w-4 mr-2" />Todo only
             </Button>
-            <Button variant="secondary" size="sm" onClick={handleBulkOpen} className="h-10">
+            <Button variant="secondary" size="sm" onClick={handleBulkOpen} className="h-10" title="Opens the next 5 unlocked 1-Click links that are still Todo, each in a new tab">
               <ExternalLink className="h-4 w-4 mr-2" />Bulk Open 5
             </Button>
           </div>
@@ -240,21 +337,14 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       <Card className="bg-black text-white">
         <CardContent className="p-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div>
-            <h3 className="font-bold flex items-center gap-2"><Trophy className="h-5 w-5 text-amber-400" />Launch Checklist</h3>
-            <p className="text-sm text-zinc-400 mt-1">Complete Tier 1 first for maximum impact. Then blast Tier 2-4 for backlinks. Bulk Open opens the next 5 unlocked 1-Click links that are still Todo.</p>
+            <h2 className="font-bold flex items-center gap-2"><Trophy className="h-5 w-5 text-amber-400" aria-hidden="true" />Keep your progress safe</h2>
+            <p className="text-sm text-zinc-300 mt-1">Progress lives in this browser. Export a backup before clearing browser data or switching computers, then use Import Backup to pick up where you left off.</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => { if(confirm("Reset all progress? Your profile stays, but every directory goes back to Todo.")) { saveStatuses({}); localStorage.removeItem("launchlist_statuses") } }}>Reset Progress</Button>
-            <Button variant="outline" size="sm" className="bg-white text-black hover:bg-zinc-100" onClick={() => {
-              const data = JSON.stringify({ profile, statuses }, null, 2)
-              const blob = new Blob([data], { type: "application/json" })
-              const url = URL.createObjectURL(blob)
-              const a = document.createElement("a")
-              a.href = url
-              a.download = `${slugify(profile.name)}-launchlist-backup.json`
-              a.click()
-              setTimeout(() => URL.revokeObjectURL(url), 1000)
-            }}>Export Progress</Button>
+          <div className="flex gap-2 flex-wrap justify-center">
+            <Button variant="secondary" size="sm" onClick={() => { if(confirm("Reset all progress? Your profile stays, but every directory goes back to Todo.")) { saveStatuses({}); localStorage.removeItem(STATUS_STORAGE_KEY) } }}>Reset Progress</Button>
+            <Button variant="outline" size="sm" className="bg-white text-black hover:bg-zinc-100" onClick={exportProgress}><Download className="h-4 w-4 mr-1" aria-hidden="true" />Export Progress</Button>
+            <Button variant="outline" size="sm" className="bg-white text-black hover:bg-zinc-100" onClick={() => importRef.current?.click()}><Upload className="h-4 w-4 mr-1" aria-hidden="true" />Import Backup</Button>
+            <input ref={importRef} type="file" accept="application/json,.json" className="hidden" tabIndex={-1} aria-label="Choose a LaunchList backup file" onChange={e => importProgress(e.target.files?.[0])} />
           </div>
         </CardContent>
       </Card>

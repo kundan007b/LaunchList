@@ -58,7 +58,7 @@ export const DirectoryCard = memo(function DirectoryCard({ directory, profile, s
   }
 
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-md relative ${isLocked ? "opacity-60" : ""} ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
+    <Card id={`dir-${directory.id}`} tabIndex={-1} role="group" aria-label={directory.name} className={`overflow-hidden transition-all hover:shadow-md relative scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus:ring-2 focus:ring-black ${isLocked ? "opacity-60" : ""} ${status === "approved" ? "ring-2 ring-green-200" : status === "submitted" ? "ring-1 ring-blue-200" : ""}`}>
       {isLocked && (
         <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
           <Button size="sm" className="bg-black text-white" onClick={onLockedClick} aria-label={`Unlock ${directory.name} ($69 for all directories)`}><Lock className="h-3 w-3 mr-1" aria-hidden="true" />Unlock $69</Button>
