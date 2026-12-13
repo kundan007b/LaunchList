@@ -24,7 +24,9 @@ export const metadata: Metadata = {
     images: ["/og.png"],
   },
   robots: { index: true, follow: true },
-  verification: { google: "google-site-verification-placeholder" }
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -41,8 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             "name": "LaunchList",
             "applicationCategory": "BusinessApplication",
             "offers": { "@type": "Offer", "price": "69", "priceCurrency": "USD" },
-            "description": "Auto-submit your startup to 100+ directories in 1 click",
-            "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "reviewCount": "1247" }
+            "description": "Auto-submit your startup to 100+ directories in 1 click"
           })
         }} />
       </body>

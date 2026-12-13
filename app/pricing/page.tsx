@@ -3,13 +3,13 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import { Check, Rocket, Sparkles, X } from "lucide-react"
+import { BuyButton } from "@/components/buy-button"
 
 export default function PricingPage() {
   return (
     <div className="container py-16">
       <div className="max-w-5xl mx-auto">
         <div className="text-center mb-12">
-          <Badge className="mb-4 bg-amber-100 text-amber-800 hover:bg-amber-100">🔥 4 sales/day = $276/day - Math that works</Badge>
           <h1 className="text-4xl md:text-5xl font-black">One Payment. Lifetime Launch.</h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">Subscriptions die fast because people only launch once. We do one-time $69. You get 100+ directories forever, including new ones we add.</p>
         </div>
@@ -24,10 +24,10 @@ export default function PricingPage() {
               <ul className="space-y-3 text-sm">
                 <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> Fill product profile</li>
                 <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> See all 100+ directories</li>
-                <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> Generate 5 prefilled links</li>
-                <li className="flex gap-2 text-muted-foreground"><X className="h-4 w-4" /> Unlimited 1-click links</li>
-                <li className="flex gap-2 text-muted-foreground"><X className="h-4 w-4" /> Save progress / tracking</li>
-                <li className="flex gap-2 text-muted-foreground"><X className="h-4 w-4" /> Export & new directories alert</li>
+                <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> Use the first 5 directories (Tier 1 giants)</li>
+                <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> Track progress in this browser</li>
+                <li className="flex gap-2 text-muted-foreground"><X className="h-4 w-4" /> The other 100+ directories</li>
+                <li className="flex gap-2 text-muted-foreground"><X className="h-4 w-4" /> Bulk Open beyond the free 5</li>
               </ul>
               <Button variant="outline" className="w-full" asChild><Link href="/dashboard">Start Free</Link></Button>
             </CardContent>
@@ -51,31 +51,15 @@ export default function PricingPage() {
                 <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> <strong>SEO guides</strong> - how to submit to each directory</li>
                 <li className="flex gap-2"><Check className="h-4 w-4 text-green-600" /> <strong>Priority support</strong> + community</li>
               </ul>
-              <Button className="w-full bg-black text-white hover:bg-black/90 h-12 text-base" asChild>
-                <a href="https://buy.stripe.com/test_123" target="_blank">Get Lifetime Access - $69 <Rocket className="ml-2 h-4 w-4" /></a>
-              </Button>
+              <BuyButton className="w-full bg-black text-white hover:bg-black/90 h-12 text-base" />
               <p className="text-xs text-center text-muted-foreground">Stripe secure payment. 7-day money-back guarantee. No subscription.</p>
               <div className="pt-2 text-xs bg-amber-50 border border-amber-200 p-3 rounded">
-                <strong>The Hook:</strong> "Save 20 hours of copy-pasting. Get your first 1,000 users for $69."<br />
-                <strong>Guarantee:</strong> If it doesn't save you at least 10 hours, email us for refund.
+                <strong>Guarantee:</strong> If it doesn't save you at least 10 hours, email us within 7 days for a refund.
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="mt-16 max-w-3xl mx-auto">
-          <h3 className="font-bold text-xl text-center mb-6">Why $69 One-Time Works</h3>
-          <div className="grid md:grid-cols-3 gap-4 text-sm">
-            <Card><CardContent className="p-4"><strong>Math:</strong><br />4 sales/day = $276/day = $8,280/mo. No churn because lifetime. Easier to sell than $19/mo subscription people cancel after launch.</CardContent></Card>
-            <Card><CardContent className="p-4"><strong>Urgency:</strong><br />Lifetime creates urgency. Subscriptions feel like commitment for one-time need. One-time $69 feels like no-brainer vs 20h of boring work ($500+ value at $25/h).</CardContent></Card>
-            <Card><CardContent className="p-4"><strong>Affiliate:</strong><br />Offer 30% commission ($20.70 per sale). Indie hackers love recommending. Setup via Rewardful or Stripe affiliate. Scales to $250/day via SEO + affiliates.</CardContent></Card>
-          </div>
-        </div>
-
-        <div className="mt-12 text-center">
-          <h3 className="font-bold">Scaling to $250/day Playbook</h3>
-          <p className="text-sm text-muted-foreground mt-2 max-w-2xl mx-auto">SEO Programmatic Pages: auto-generate /how-to-submit-to-X for every directory. Affiliate Program: 30% recurring (even though one-time, give 30% = $20). Expand List: email users "We added 15 new high-DA directories" to bring them back + testimonials.</p>
-        </div>
       </div>
     </div>
   )

@@ -1,8 +1,9 @@
 "use client"
 import { useState, useEffect } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ProfileForm } from "@/components/profile-form"
-import { ProductProfile } from "@/lib/utils"
+import { ProductProfile, withProfileDefaults } from "@/lib/utils"
 import { directories, totalDirectories, totalTimeSaved, averageDA } from "@/lib/directories"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -12,11 +13,12 @@ import { Rocket, Zap, CheckCircle, ArrowRight, Sparkles, Clock, Link2, Trophy, U
 export default function Home() {
   const [profile, setProfile] = useState<ProductProfile | null>(null)
   const [showForm, setShowForm] = useState(false)
+  const router = useRouter()
 
   useEffect(() => {
     const saved = localStorage.getItem("launchlist_profile")
     if (saved) {
-      try { setProfile(JSON.parse(saved)) } catch {}
+      try { setProfile(withProfileDefaults(JSON.parse(saved))) } catch {}
     }
   }, [])
 
@@ -58,11 +60,11 @@ export default function Home() {
               <span className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-600" />$69 lifetime</span>
             </div>
 
-            {/* Social proof mock */}
+            {/* Real numbers from the directory database (no invented social proof) */}
             <div className="mt-12 grid grid-cols-3 gap-4 max-w-2xl mx-auto">
-              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">1,247</p><p className="text-xs text-muted-foreground">Startups launched</p></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">94k+</p><p className="text-xs text-muted-foreground">Backlinks created</p></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">4.9/5</p><p className="text-xs text-muted-foreground">Indie Hacker rating</p></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">{totalDirectories}</p><p className="text-xs text-muted-foreground">Directories</p></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">{directories.filter(d => d.type === "prefill").length}</p><p className="text-xs text-muted-foreground">1-Click pre-filled</p></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><p className="text-2xl font-bold">{Math.floor(totalTimeSaved / 60)}h</p><p className="text-xs text-muted-foreground">Typing saved</p></CardContent></Card>
             </div>
           </div>
         </div>
@@ -74,7 +76,7 @@ export default function Home() {
           <h2 className="text-3xl font-bold text-center mb-2">The Smart Submission Engine</h2>
           <p className="text-center text-muted-foreground mb-10 max-w-2xl mx-auto">Fully automated submitters break. CAPTCHAs change. We built something smarter: pre-filled links + perfect copy-paste blocks.</p>
           <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            <Card className="border-2"><CardContent className="p-6"><div className="h-12 w-12 rounded-lg bg-black text-white flex items-center justify-center mb-4"><MousePointerClick className="h-6 w-6" /></div><h3 className="font-bold text-lg">1. Fill One Profile</h3><p className="text-sm text-muted-foreground mt-2">Name, URL, tagline, description, logo. Once. We store it locally + Supabase.</p><Badge variant="secondary" className="mt-3">2 minutes</Badge></CardContent></Card>
+            <Card className="border-2"><CardContent className="p-6"><div className="h-12 w-12 rounded-lg bg-black text-white flex items-center justify-center mb-4"><MousePointerClick className="h-6 w-6" /></div><h3 className="font-bold text-lg">1. Fill One Profile</h3><p className="text-sm text-muted-foreground mt-2">Name, URL, tagline, description, logo. Once. Saved in your browser.</p><Badge variant="secondary" className="mt-3">2 minutes</Badge></CardContent></Card>
             <Card className="border-2 border-violet-200 bg-violet-50/50"><CardContent className="p-6"><div className="h-12 w-12 rounded-lg bg-violet-600 text-white flex items-center justify-center mb-4"><Zap className="h-6 w-6" /></div><h3 className="font-bold text-lg">2. 1-Click Magic Links</h3><p className="text-sm text-muted-foreground mt-2">We generate URLs like directory.com/submit?name=...&url=...&desc=... Form opens already filled!</p><Badge className="mt-3 bg-violet-600">Saves 15h</Badge></CardContent></Card>
             <Card className="border-2"><CardContent className="p-6"><div className="h-12 w-12 rounded-lg bg-green-600 text-white flex items-center justify-center mb-4"><Trophy className="h-6 w-6" /></div><h3 className="font-bold text-lg">3. Track & Win</h3><p className="text-sm text-muted-foreground mt-2">Mark as Submitted / Approved / Rejected. Export progress. Watch backlinks grow.</p><Badge variant="outline" className="mt-3">Get traffic</Badge></CardContent></Card>
           </div>
@@ -108,9 +110,9 @@ export default function Home() {
           <div className="max-w-3xl mx-auto">
             <div className="text-center mb-8">
               <h2 className="text-3xl font-bold">Try It Free - No Account Needed</h2>
-              <p className="text-muted-foreground mt-2">Fill your product profile and instantly see all 100+ prefilled links. Pay only when you're ready to track progress.</p>
+              <p className="text-muted-foreground mt-2">Fill your product profile and instantly see all 100+ prefilled links. The first 5 directories are free. Pay only when you want all of them.</p>
             </div>
-            <ProfileForm onSubmit={(p) => { setProfile(p); setTimeout(() => window.location.href = "/dashboard", 500) }} initial={profile} />
+            <ProfileForm onSubmit={(p) => { setProfile(p); router.push("/dashboard") }} initial={profile} />
             {profile && (
               <div className="mt-6 text-center">
                 <Button asChild size="lg" className="bg-black text-white hover:bg-black/90"><Link href="/dashboard"><Rocket className="mr-2 h-5 w-5" />Go to Dashboard ({totalDirectories} links ready)</Link></Button>
@@ -135,7 +137,6 @@ export default function Home() {
               <Button size="lg" className="bg-white text-black hover:bg-zinc-100" asChild><Link href="/pricing">Get Lifetime Access $69</Link></Button>
               <Button size="lg" variant="outline" className="border-zinc-700 text-white hover:bg-zinc-900" onClick={scrollToForm}>Try Free First</Button>
             </div>
-            <p className="mt-4 text-xs text-zinc-500">4 sales/day = $276/day. Math works. Easier than subscriptions.</p>
           </div>
         </div>
       </section>

@@ -1,16 +1,30 @@
-// Stripe Payment Link for $69 one-time lifetime access
-// Create in Stripe Dashboard: Product -> LaunchList Lifetime -> $69 one-time -> Create Payment Link
-// Then replace this URL
+// Payments
+//
+// Two ways to take the $69 payment, pick one:
+// 1. Stripe Checkout (recommended): set STRIPE_SECRET_KEY and STRIPE_PRICE_ID.
+//    /api/checkout creates the session and sends the buyer back to /dashboard?paid=true.
+// 2. Stripe Payment Link: set NEXT_PUBLIC_STRIPE_PAYMENT_LINK and, in the Stripe dashboard,
+//    set the link's "After payment" redirect to https://YOUR_SITE/dashboard?paid=true.
+//
+// With neither set, the app runs in test mode: the Unlock button unlocks the dashboard locally.
 
-export const STRIPE_PAYMENT_LINK = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || "https://buy.stripe.com/test_51YourLinkHere"
-export const STRIPE_PRICE_ID = process.env.STRIPE_PRICE_ID || "price_123"
+export const STRIPE_PAYMENT_LINK = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK || ""
 
-// For full Stripe Checkout integration (optional upgrade):
-// import Stripe from 'stripe'
-// export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' })
+export type CheckoutResult =
+  | { kind: "redirect"; url: string }
+  | { kind: "test-mode" }
+  | { kind: "error"; message: string }
 
-// Webhook to handle successful payment:
-// - Mark user as paid in Supabase
-// - Send welcome email
-// - Unlock tracking features
-// For MVP, we just redirect to payment link and trust user, then use localStorage flag "launchlist_paid"
+export async function startCheckout(fetchImpl: typeof fetch = fetch): Promise<CheckoutResult> {
+  if (STRIPE_PAYMENT_LINK) return { kind: "redirect", url: STRIPE_PAYMENT_LINK }
+  try {
+    const res = await fetchImpl("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return { kind: "error", message: data.error || `Checkout failed (HTTP ${res.status})` }
+    if (data.mock) return { kind: "test-mode" }
+    if (typeof data.url === "string" && data.url.startsWith("https://")) return { kind: "redirect", url: data.url }
+    return { kind: "error", message: "Checkout did not return a payment page" }
+  } catch (e: any) {
+    return { kind: "error", message: `Could not reach checkout: ${e?.message || e}` }
+  }
+}

@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { ProductProfile, isValidUrl, normalizeUrl, generateAIDescriptions } from "@/lib/utils"
+import { ProductProfile, isValidUrl, normalizeUrl, generateAIDescriptions, withProfileDefaults } from "@/lib/utils"
 import { Rocket, Save, Wand2, Upload, Sparkles, AlertCircle } from "lucide-react"
 
-const defaultProfile: ProductProfile = {
+// Sample data for the "Example" button only. New users start with an empty form.
+const exampleProfile: ProductProfile = {
   name: "LaunchList",
   url: "https://launchlist.com",
   tagline: "Auto-submit your startup to 100+ directories in 1 click",
@@ -27,7 +28,7 @@ interface Props {
 }
 
 export function ProfileForm({ onSubmit, initial }: Props) {
-  const [profile, setProfile] = useState<ProductProfile>(initial || defaultProfile)
+  const [profile, setProfile] = useState<ProductProfile>(withProfileDefaults(initial))
   const [isSaved, setIsSaved] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
@@ -35,13 +36,13 @@ export function ProfileForm({ onSubmit, initial }: Props) {
 
   useEffect(() => {
     if (initial) {
-      setProfile(initial)
+      setProfile(withProfileDefaults(initial))
       if (initial.logo) setLogoPreview(initial.logo)
     } else {
       const saved = localStorage.getItem("launchlist_profile")
       if (saved) {
         try { 
-          const parsed = JSON.parse(saved)
+          const parsed = withProfileDefaults(JSON.parse(saved))
           setProfile(parsed)
           if (parsed.logo) setLogoPreview(parsed.logo)
         } catch {}
@@ -71,8 +72,13 @@ export function ProfileForm({ onSubmit, initial }: Props) {
   }
 
   const handleGenerateAI = () => {
-    const gen = generateAIDescriptions(profile.name || "My Startup", profile.url || "https://example.com")
+    if (!profile.name.trim()) {
+      setErrors(e => ({ ...e, name: "Add your product name first, then press Draft text" }))
+      return
+    }
+    const gen = generateAIDescriptions(profile.name, profile.url || "example.com", profile.categories)
     setProfile(p => ({ ...p, tagline: gen.tagline, description: gen.short, longDescription: gen.long }))
+    setErrors(e => { const n = { ...e }; delete n.tagline; delete n.description; return n })
   }
 
   const validate = (): boolean => {
@@ -82,13 +88,16 @@ export function ProfileForm({ onSubmit, initial }: Props) {
     else if (!isValidUrl(profile.url)) newErrors.url = "Enter valid URL (e.g. launchlist.com or https://...)"
     if (!profile.tagline.trim()) newErrors.tagline = "Tagline required"
     if (!profile.description.trim()) newErrors.description = "Short description required"
-    if (profile.description.length < 20) newErrors.description = "Description too short, at least 20 chars"
+    else if (profile.description.trim().length < 20) newErrors.description = "Description too short, at least 20 characters"
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
 
   const handleSave = () => {
-    if (!validate()) return
+    if (!validate()) {
+      document.getElementById("profile-form-top")?.scrollIntoView({ behavior: "smooth", block: "start" })
+      return
+    }
     const normalized = { ...profile, url: normalizeUrl(profile.url) }
     localStorage.setItem("launchlist_profile", JSON.stringify(normalized))
     setIsSaved(true)
@@ -97,22 +106,22 @@ export function ProfileForm({ onSubmit, initial }: Props) {
   }
 
   const fillExample = () => {
-    setProfile(defaultProfile)
-    setLogoPreview(defaultProfile.logo)
+    setProfile(exampleProfile)
+    setLogoPreview(exampleProfile.logo)
     setErrors({})
   }
 
   return (
-    <Card className="shadow-lg border-2">
+    <Card id="profile-form-top" className="shadow-lg border-2 scroll-mt-20">
       <CardHeader>
         <div className="flex justify-between items-start">
           <div>
             <CardTitle className="flex items-center gap-2 text-2xl"><Rocket className="h-6 w-6" /> Your Product Profile</CardTitle>
-            <CardDescription>Fill once, submit everywhere. This powers all 100+ pre-filled links. Auto-saved locally.</CardDescription>
+            <CardDescription>Fill this once and every directory link is pre-filled for you. Only the fields marked * are required. Saved in this browser when you press Save.</CardDescription>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleGenerateAI}><Sparkles className="h-4 w-4 mr-2" />AI Generate</Button>
-            <Button variant="outline" size="sm" onClick={fillExample}><Wand2 className="h-4 w-4 mr-2" />Example</Button>
+            <Button variant="outline" size="sm" onClick={handleGenerateAI} title="Fill tagline and descriptions with editable starter text"><Sparkles className="h-4 w-4 mr-2" />Draft text</Button>
+            <Button variant="outline" size="sm" onClick={fillExample}><Wand2 className="h-4 w-4 mr-2" />See example</Button>
           </div>
         </div>
       </CardHeader>
@@ -120,7 +129,7 @@ export function ProfileForm({ onSubmit, initial }: Props) {
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="name">Product Name *</Label>
-            <Input id="name" value={profile.name} onChange={e => handleChange("name", e.target.value)} placeholder="LaunchList" className={errors.name ? "border-red-500" : ""} />
+            <Input id="name" value={profile.name} onChange={e => handleChange("name", e.target.value)} placeholder="Acme Analytics" className={errors.name ? "border-red-500" : ""} />
             {errors.name && <p className="text-xs text-red-500 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.name}</p>}
           </div>
           <div className="space-y-2">
@@ -152,7 +161,7 @@ export function ProfileForm({ onSubmit, initial }: Props) {
             <Label>Logo</Label>
             <div className="flex gap-3 items-start">
               <div className="h-16 w-16 rounded-lg border bg-zinc-50 flex items-center justify-center overflow-hidden shrink-0">
-                {logoPreview ? <img src={logoPreview} alt="logo" className="h-full w-full object-cover" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
+                {logoPreview ? <img src={logoPreview} alt="logo" className="h-full w-full object-cover" onError={() => setLogoPreview(null)} /> : <Upload className="h-6 w-6 text-muted-foreground" />}
               </div>
               <div className="flex-1 space-y-2">
                 <Input value={profile.logo} onChange={e => { handleChange("logo", e.target.value); setLogoPreview(e.target.value) }} placeholder="https://.../logo.png" />
@@ -190,11 +199,12 @@ export function ProfileForm({ onSubmit, initial }: Props) {
 
         <div className="flex gap-3 pt-2">
           <Button onClick={handleSave} className="flex-1 bg-black text-white hover:bg-black/90 h-12 text-base">
-            <Save className="mr-2 h-5 w-5" />{isSaved ? "Saved! ✓" : "Save & Generate 100+ Links"}
+            <Save className="mr-2 h-5 w-5" />{isSaved ? "Saved! ✓" : "Save & Generate My Links"}
           </Button>
         </div>
 
-        <p className="text-xs text-center text-muted-foreground">Saved locally in your browser. Supabase sync ready when you add env keys. Validation + AI mock + upload working.</p>
+        {Object.keys(errors).length > 0 && <p className="text-sm text-center text-red-500 flex items-center justify-center gap-1"><AlertCircle className="h-4 w-4" />Please fix the highlighted fields above.</p>}
+        <p className="text-xs text-center text-muted-foreground">Saved in this browser only. Clearing your browser data removes it, so use Export on the dashboard to keep a backup.</p>
       </CardContent>
     </Card>
   )

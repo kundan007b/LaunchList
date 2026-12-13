@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { supabase } from "@/lib/supabase"
+import { supabase, isSupabaseConfigured as supabaseIsConfigured } from "@/lib/supabase"
 import { Rocket, Mail, User } from "lucide-react"
 import Link from "next/link"
 
@@ -15,27 +15,46 @@ export default function AuthPage() {
   const [message, setMessage] = useState("")
   const [user, setUser] = useState<any>(null)
   const [isSupabaseConfigured, setIsSupabaseConfigured] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
-    setIsSupabaseConfigured(!url.includes("your-project"))
-    // Check existing session from localStorage mock
-    const mockUser = localStorage.getItem("launchlist_user")
-    if (mockUser) setUser(JSON.parse(mockUser))
+    const configured = supabaseIsConfigured()
+    setIsSupabaseConfigured(configured)
+    if (configured) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (data.session?.user) setUser({ email: data.session.user.email, id: data.session.user.id })
+      })
+    } else {
+      // Local mode: the "account" lives in this browser only
+      const mockUser = localStorage.getItem("launchlist_user")
+      if (mockUser) {
+        try { setUser(JSON.parse(mockUser)) } catch { localStorage.removeItem("launchlist_user") }
+      }
+    }
   }, [])
 
   const handleMockAuth = (type: string) => {
-    const mockUser = { email, id: "mock_" + Date.now(), type }
+    const mockUser = { email, id: "local_" + Date.now(), type }
     localStorage.setItem("launchlist_user", JSON.stringify(mockUser))
     setUser(mockUser)
-    setMessage(`Mock ${type} successful - saved to localStorage. In production with Supabase keys, this would use real auth.`)
+    setMessage("Signed in on this browser only (local mode).")
   }
 
   const handleSupabaseAuth = async () => {
+    setMessage("")
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setMessage("Enter a valid email address.")
+      return
+    }
+    if (mode !== "magic" && password.length < 6) {
+      setMessage("Password must be at least 6 characters.")
+      return
+    }
     if (!isSupabaseConfigured) {
       handleMockAuth(mode)
       return
     }
+    setBusy(true)
     try {
       if (mode === "magic") {
         const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.origin + "/dashboard" } })
@@ -46,21 +65,24 @@ export default function AuthPage() {
         if (error) throw error
         setMessage("Signup successful! Check email for confirmation.")
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
+        setUser({ email: data.user?.email, id: data.user?.id })
         setMessage("Signed in!")
       }
     } catch (e: any) {
-      setMessage(`Error: ${e.message} - falling back to mock`)
-      handleMockAuth(mode)
+      // Never fall back to a fake sign-in when real auth is set up: show the real error.
+      setMessage(`Could not sign in: ${e?.message || "unknown error"}`)
+    } finally {
+      setBusy(false)
     }
   }
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     localStorage.removeItem("launchlist_user")
+    if (isSupabaseConfigured) await supabase.auth.signOut()
     setUser(null)
-    setMessage("Signed out (mock)")
-    if (isSupabaseConfigured) supabase.auth.signOut()
+    setMessage("Signed out.")
   }
 
   return (
@@ -69,14 +91,13 @@ export default function AuthPage() {
         <CardHeader className="text-center">
           <div className="mx-auto h-12 w-12 rounded-xl bg-black text-white flex items-center justify-center mb-3"><Rocket className="h-6 w-6" /></div>
           <CardTitle>Welcome to LaunchList</CardTitle>
-          <CardDescription>{isSupabaseConfigured ? "Supabase auth enabled" : "Mock auth (localStorage) — add Supabase env keys for real auth"}</CardDescription>
+          <CardDescription>{isSupabaseConfigured ? "Sign in to save your progress across devices." : "Local mode: your account is kept in this browser only."}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {user ? (
             <div className="space-y-4">
               <div className="bg-green-50 border border-green-200 p-3 rounded text-sm">
                 <p className="font-medium flex items-center gap-2"><User className="h-4 w-4" />Signed in as {user.email}</p>
-                <p className="text-xs text-muted-foreground mt-1">ID: {user.id}</p>
               </div>
               <Button className="w-full" asChild><Link href="/dashboard">Go to Dashboard</Link></Button>
               <Button variant="outline" className="w-full" onClick={handleSignOut}>Sign Out</Button>
@@ -101,25 +122,23 @@ export default function AuthPage() {
                 </div>
               )}
 
-              <Button className="w-full bg-black text-white" onClick={handleSupabaseAuth}>
-                <Mail className="h-4 w-4 mr-2" />{mode === "magic" ? "Send Magic Link" : mode === "signup" ? "Sign Up" : "Sign In"} {isSupabaseConfigured ? "" : "(Mock)"}
+              <Button className="w-full bg-black text-white" onClick={handleSupabaseAuth} disabled={busy}>
+                <Mail className="h-4 w-4 mr-2" />{busy ? "Please wait..." : mode === "magic" ? "Send Magic Link" : mode === "signup" ? "Sign Up" : "Sign In"}
               </Button>
-
-              <p className="text-xs text-center text-muted-foreground">Free tier Supabase is plenty. Handles logins + saving progress cross-device. RLS ensures users only see own data.</p>
             </>
           )}
 
           {message && <div className="bg-zinc-50 border p-3 rounded text-xs">{message}</div>}
 
-          <div className="pt-4 border-t text-xs text-muted-foreground">
-            <p><strong>Mock mode:</strong> No Supabase keys detected, using localStorage mock. To enable real auth:</p>
+          {!isSupabaseConfigured && <div className="pt-4 border-t text-xs text-muted-foreground">
+            <p><strong>For the site owner:</strong> real accounts are off because Supabase keys are not set. To turn them on:</p>
             <ol className="list-decimal ml-4 mt-1 space-y-1">
               <li>Create Supabase project (free)</li>
               <li>Add NEXT_PUBLIC_SUPABASE_URL and ANON_KEY to .env</li>
               <li>Run supabase/migrations/001_init.sql</li>
               <li>Enable email auth in Supabase dashboard</li>
             </ol>
-          </div>
+          </div>}
         </CardContent>
       </Card>
     </div>

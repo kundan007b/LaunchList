@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generatePrefillUrl, isValidUrl, normalizeUrl, generateAIDescriptions } from '../lib/utils'
+import { generatePrefillUrl, isValidUrl, normalizeUrl, generateAIDescriptions, isPaidReturn, slugify, withProfileDefaults, emptyProfile } from '../lib/utils'
 
 describe('generatePrefillUrl', () => {
   it('should generate prefill URL with mapping', () => {
@@ -48,10 +48,44 @@ describe('normalizeUrl', () => {
 })
 
 describe('generateAIDescriptions', () => {
-  it('generates mock AI descriptions', () => {
-    const result = generateAIDescriptions('MyStartup', 'https://mystartup.com')
+  it('generates drafts about the user\'s product', () => {
+    const result = generateAIDescriptions('MyStartup', 'https://mystartup.com', 'Analytics, SaaS')
     expect(result.tagline).toContain('MyStartup')
-    expect(result.short.length).toBeGreaterThan(20)
+    expect(result.short.length).toBeGreaterThanOrEqual(20)
     expect(result.long.length).toBeGreaterThan(50)
+  })
+
+  it('never copies LaunchList\'s own pitch or invented claims into someone else\'s product', () => {
+    for (let i = 0; i < 30; i++) {
+      const r = generateAIDescriptions('Acme', 'acme.io', 'Design')
+      const all = `${r.tagline} ${r.short} ${r.long}`
+      expect(all).not.toMatch(/directories|backlinks|1,200|Trusted by|LaunchList/i)
+    }
+  })
+})
+
+describe('isPaidReturn', () => {
+  it('detects the return from checkout', () => {
+    expect(isPaidReturn('?paid=true')).toBe(true)
+    expect(isPaidReturn('?paid=true&mock=true')).toBe(true)
+    expect(isPaidReturn('?paid=false')).toBe(false)
+    expect(isPaidReturn('')).toBe(false)
+  })
+})
+
+describe('slugify', () => {
+  it('makes safe file names', () => {
+    expect(slugify('My App!')).toBe('my-app')
+    expect(slugify('  ../etc/passwd ')).toBe('etc-passwd')
+    expect(slugify('')).toBe('launchlist')
+  })
+})
+
+describe('withProfileDefaults', () => {
+  it('fills missing fields from older saved profiles', () => {
+    const p = withProfileDefaults({ name: 'Old' } as any)
+    expect(p.name).toBe('Old')
+    expect(p.longDescription).toBe('')
+    expect(withProfileDefaults(null)).toEqual(emptyProfile)
   })
 })

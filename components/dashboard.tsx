@@ -1,7 +1,8 @@
 "use client"
 import { useEffect, useState, useMemo } from "react"
 import { directories, tierInfo, Tier, totalTimeSaved } from "@/lib/directories"
-import { ProductProfile, generatePrefillUrl, isPaidUser, setPaidUser } from "@/lib/utils"
+import { ProductProfile, generatePrefillUrl, isPaidUser, setPaidUser, FREE_DIRECTORY_LIMIT, slugify } from "@/lib/utils"
+import { startCheckout } from "@/lib/stripe"
 import { DirectoryCard } from "@/components/directory-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +21,8 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
   const [showOnlyTodo, setShowOnlyTodo] = useState(false)
   const [paid, setPaid] = useState(false)
   const [showPaywall, setShowPaywall] = useState(false)
+  const [checkoutState, setCheckoutState] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" })
+  const [notice, setNotice] = useState("")
 
   useEffect(() => {
     const saved = localStorage.getItem("launchlist_statuses")
@@ -39,20 +42,44 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
     saveStatuses(updated)
   }
 
-  const handleUnlock = () => {
+  const unlockLocally = () => {
     setPaid(true)
     setPaidUser(true)
     setShowPaywall(false)
   }
 
+  const handleUnlock = async () => {
+    setCheckoutState({ busy: true, error: "" })
+    const result = await startCheckout()
+    if (result.kind === "redirect") {
+      window.location.href = result.url
+      return
+    }
+    if (result.kind === "test-mode") {
+      // No Stripe keys configured: unlock locally so the full flow can be tried.
+      setCheckoutState({ busy: false, error: "" })
+      unlockLocally()
+      setNotice("Test mode: unlocked without payment because Stripe is not set up yet.")
+      return
+    }
+    setCheckoutState({ busy: false, error: result.message })
+  }
+
+  const isUnlocked = (id: string) => paid || directories.findIndex(d => d.id === id) < FREE_DIRECTORY_LIMIT
+
   const handleBulkOpen = () => {
-    const todoPrefill = filtered.filter(d => (statuses[d.id] || "todo") === "todo" && d.type === "prefill").slice(0, 5)
-    if (todoPrefill.length === 0) return
-    if (!paid && Object.keys(statuses).length >= 5) {
+    const todoPrefill = filtered.filter(d => (statuses[d.id] || "todo") === "todo" && d.type === "prefill")
+    if (todoPrefill.length === 0) {
+      setNotice("No 1-Click links left to open with these filters.")
+      return
+    }
+    const toOpen = todoPrefill.filter(d => isUnlocked(d.id)).slice(0, 5)
+    if (toOpen.length === 0) {
       setShowPaywall(true)
       return
     }
-    todoPrefill.forEach(dir => {
+    let blocked = 0
+    toOpen.forEach(dir => {
       const params: Record<string, string> = {
         name: profile.name,
         url: profile.url,
@@ -61,8 +88,13 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
         longDescription: profile.longDescription,
       }
       const url = dir.paramMapping ? generatePrefillUrl(dir.submitUrl, params, dir.paramMapping) : dir.submitUrl
-      window.open(url, "_blank")
+      const win = window.open(url, "_blank")
+      if (win) win.opener = null
+      else blocked++
     })
+    setNotice(blocked > 0
+      ? `Your browser blocked ${blocked} of ${toOpen.length} tabs. Allow pop-ups for this site and press Bulk Open again.`
+      : `Opened ${toOpen.length} tabs. Mark each one as Submitted after you send it.`)
   }
 
   const filtered = useMemo(() => {
@@ -84,9 +116,8 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
     return { submitted, approved, todo, timeSaved, total: directories.length }
   }, [statuses])
 
-  const progress = Math.round((stats.submitted / stats.total) * 100)
-  const freeLimit = 5
-  const isFreeLimitReached = !paid && stats.submitted + Object.keys(statuses).length >= freeLimit
+  const progress = stats.total ? Math.round((stats.submitted / stats.total) * 100) : 0
+  const freeLimit = FREE_DIRECTORY_LIMIT
 
   return (
     <div className="space-y-6">
@@ -109,14 +140,20 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
           <CardContent className="p-4 flex flex-col md:flex-row justify-between items-center gap-3">
             <div className="flex items-center gap-2 text-sm">
               <Lock className="h-4 w-4" />
-              <span><strong>Free plan:</strong> {freeLimit} submissions. You’ve used {Object.keys(statuses).length}. <strong>Unlock 100+ for $69 lifetime.</strong></span>
+              <span><strong>Free plan:</strong> the first {freeLimit} directories (the Tier 1 giants) are unlocked. <strong>Unlock all {stats.total} for $69 lifetime.</strong></span>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setShowPaywall(true)}>View Paywall</Button>
-              <Button size="sm" className="bg-black text-white" onClick={handleUnlock}>Simulate Paid $69 ✓</Button>
+              <Button size="sm" className="bg-black text-white" onClick={() => setShowPaywall(true)}>Unlock all</Button>
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {notice && (
+        <div role="status" className="flex justify-between items-center gap-3 rounded-md border bg-zinc-50 px-4 py-2 text-sm">
+          <span>{notice}</span>
+          <button className="text-xs underline" onClick={() => setNotice("")}>Dismiss</button>
+        </div>
       )}
 
       {/* Filters */}
@@ -163,9 +200,8 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
               <span className="text-xs text-muted-foreground hidden md:block">{info.desc}</span>
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {tierDirs.map((dir, idx) => {
-                const globalIdx = directories.findIndex(d => d.id === dir.id)
-                const isLocked = !paid && globalIdx >= freeLimit
+              {tierDirs.map((dir) => {
+                const isLocked = !isUnlocked(dir.id)
                 return (
                   <DirectoryCard key={dir.id} directory={dir} profile={profile} status={statuses[dir.id] || "todo"} onStatusChange={handleStatusChange} isLocked={isLocked} onLockedClick={() => setShowPaywall(true)} />
                 )
@@ -176,7 +212,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       })}
 
       {filtered.length === 0 && (
-        <Card><CardContent className="p-12 text-center text-muted-foreground">No directories match your filters. Try clearing search.</CardContent></Card>
+        <Card><CardContent className="p-12 text-center text-muted-foreground space-y-3"><p>No directories match your filters.</p><Button variant="outline" size="sm" onClick={() => { setSearch(""); setTierFilter("all"); setTypeFilter("all"); setShowOnlyTodo(false) }}>Clear filters</Button></CardContent></Card>
       )}
 
       {/* Paywall Modal */}
@@ -185,7 +221,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
           <Card className="max-w-md w-full">
             <CardContent className="p-6">
               <h3 className="font-bold text-xl flex items-center gap-2"><Lock className="h-5 w-5" />Unlock 100+ Directories</h3>
-              <p className="text-sm text-muted-foreground mt-2">Free plan limited to {freeLimit} submissions. Get lifetime access for $69 — one-time, never pay again. Includes all future directories.</p>
+              <p className="text-sm text-muted-foreground mt-2">The free plan unlocks the first {freeLimit} directories. Get lifetime access to all of them for $69, paid once. Includes directories added later.</p>
               <ul className="mt-4 space-y-2 text-sm">
                 <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />Unlimited 1-Click Magic links</li>
                 <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />Progress tracking + export</li>
@@ -193,10 +229,11 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
                 <li className="flex gap-2"><CheckCircle className="h-4 w-4 text-green-600" />7-day money-back guarantee</li>
               </ul>
               <div className="mt-6 flex gap-2">
-                <Button className="flex-1 bg-black text-white" onClick={handleUnlock}>Simulate Payment $69 ✓</Button>
+                <Button className="flex-1 bg-black text-white" onClick={handleUnlock} disabled={checkoutState.busy}>{checkoutState.busy ? "Opening checkout..." : "Unlock for $69"}</Button>
                 <Button variant="outline" onClick={() => setShowPaywall(false)}>Close</Button>
               </div>
-              <p className="text-xs text-center text-muted-foreground mt-3">In production, this would redirect to Stripe Checkout: <code className="bg-zinc-100 px-1 rounded">/api/checkout</code></p>
+              {checkoutState.error && <p className="text-xs text-red-600 mt-3">{checkoutState.error}</p>}
+              <p className="text-xs text-center text-muted-foreground mt-3">Secure payment by Stripe. You come back here unlocked after paying.</p>
               <div className="mt-3 text-center">
                 <Link href="/pricing" className="text-xs underline">View pricing page</Link> • <Link href="/affiliates" className="text-xs underline">Affiliates earn 30%</Link>
               </div>
@@ -210,18 +247,19 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
         <CardContent className="p-6 flex flex-col md:flex-row justify-between items-center gap-4">
           <div>
             <h3 className="font-bold flex items-center gap-2"><Trophy className="h-5 w-5 text-amber-400" />Launch Checklist</h3>
-            <p className="text-sm text-zinc-400 mt-1">Complete Tier 1 first for maximum impact. Then blast Tier 2-4 for backlinks. Bulk Open opens next 5 todo prefill links.</p>
+            <p className="text-sm text-zinc-400 mt-1">Complete Tier 1 first for maximum impact. Then blast Tier 2-4 for backlinks. Bulk Open opens the next 5 unlocked 1-Click links that are still Todo.</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => { if(confirm("Reset all progress?")) { saveStatuses({}); localStorage.removeItem("launchlist_statuses") } }}>Reset Progress</Button>
+            <Button variant="secondary" size="sm" onClick={() => { if(confirm("Reset all progress? Your profile stays, but every directory goes back to Todo.")) { saveStatuses({}); localStorage.removeItem("launchlist_statuses") } }}>Reset Progress</Button>
             <Button variant="outline" size="sm" className="bg-white text-black hover:bg-zinc-100" onClick={() => {
               const data = JSON.stringify({ profile, statuses }, null, 2)
               const blob = new Blob([data], { type: "application/json" })
               const url = URL.createObjectURL(blob)
               const a = document.createElement("a")
               a.href = url
-              a.download = `${profile.name}-launchlist-backup.json`
+              a.download = `${slugify(profile.name)}-launchlist-backup.json`
               a.click()
+              setTimeout(() => URL.revokeObjectURL(url), 1000)
             }}>Export Progress</Button>
           </div>
         </CardContent>

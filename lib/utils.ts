@@ -70,29 +70,26 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function generateAIDescriptions(name: string, url: string) {
-  // Mock AI generator - no external API needed
-  // If OPENAI_API_KEY present, could call API, but for now template-based
-  const domain = (() => { try { return new URL(normalizeUrl(url)).hostname.replace('www.', '') } catch { return url } })()
+export function generateAIDescriptions(name: string, url: string, categories = "") {
+  // Template-based draft generator (no API key needed). It only uses what the user typed,
+  // so it never puts LaunchList's own pitch or made-up claims into someone else's listing.
+  const productName = name.trim() || "My Startup"
+  const domain = (() => { try { return new URL(normalizeUrl(url)).hostname.replace(/^www\./, '') } catch { return url } })()
+  const cats = categories.split(",").map(c => c.trim()).filter(Boolean)
+  const category = cats[0] ? cats[0].toLowerCase() : "product"
+  const audience = cats.length > 1 ? cats.slice(0, 2).join(" and ").toLowerCase() : "teams"
   const taglines = [
-    `Auto-submit ${name} to 100+ directories in 1 click`,
-    `${name} - ${domain} helps you launch faster`,
-    `The fastest way to get traffic for ${name}`,
-    `${name}: Save 20 hours of manual submissions`,
+    `${productName}: the simpler way to get things done`,
+    `${productName} is the ${category} tool built for ${audience}`,
+    `Meet ${productName}, a faster way to work`,
   ]
   const shorts = [
-    `${name} helps indie hackers and SaaS founders save 20+ hours by auto-filling submissions to 100+ startup directories. Get 100 backlinks and 5000 visitors in one click.`,
-    `${name} is a Smart Submission Engine that pre-fills forms using query parameters for Product Hunt, BetaList, Hacker News and 97 more directories. Built for founders who hate busywork.`,
-    `Manually submitting ${name} to startup directories takes 20+ boring hours. ${name} automates it with 1-click prefilled links and perfect copy-paste blocks. Save time, get backlinks.`,
+    `${productName} is a ${category} tool for ${audience}. Try it at ${domain}.`,
+    `${productName} helps ${audience} save time with a focused ${category} tool. Learn more at ${domain}.`,
   ]
-  const longs = [
-    `Manually submitting your startup to Product Hunt, BetaList, Hacker News and 97 other directories takes 20+ boring hours. ${name} is a Smart Submission Engine that pre-fills forms using query parameters, gives you copy-paste blocks perfectly formatted for each site, and tracks your progress. Built for indie hackers who want backlinks and traffic without the busywork. Trusted by 1,200+ founders.`,
-  ]
-  return {
-    tagline: taglines[Math.floor(Math.random() * taglines.length)],
-    short: shorts[Math.floor(Math.random() * shorts.length)],
-    long: longs[0],
-  }
+  const long = `${productName} is a ${category} tool for ${audience}. Describe the problem you solve, who it is for, and what makes ${productName} different. Add one or two concrete features and how people get started at ${domain}.`
+  const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)]
+  return { tagline: pick(taglines), short: pick(shorts), long }
 }
 
 export type ProductProfile = {
@@ -116,4 +113,35 @@ export function isPaidUser(): boolean {
 export function setPaidUser(paid: boolean) {
   if (typeof window === 'undefined') return
   localStorage.setItem('launchlist_paid', paid ? 'true' : 'false')
+}
+
+/** Number of directories a free user can open (the first ones in the list, the Tier 1 giants). */
+export const FREE_DIRECTORY_LIMIT = 5
+
+/** True when the URL is the return from a completed checkout (Stripe success_url / Payment Link redirect). */
+export function isPaidReturn(search: string): boolean {
+  return new URLSearchParams(search).get('paid') === 'true'
+}
+
+export const emptyProfile: ProductProfile = {
+  name: "",
+  url: "",
+  tagline: "",
+  description: "",
+  logo: "",
+  twitter: "",
+  launchDate: "",
+  categories: "",
+  longDescription: "",
+  pricing: "",
+}
+
+/** Fill in any fields missing from a profile saved by an older version. */
+export function withProfileDefaults(p: Partial<ProductProfile> | null | undefined): ProductProfile {
+  return { ...emptyProfile, ...(p || {}) }
+}
+
+/** Safe file name for exports, e.g. "My App!" -> "my-app". */
+export function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "launchlist"
 }

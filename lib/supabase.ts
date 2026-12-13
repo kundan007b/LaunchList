@@ -1,23 +1,25 @@
 import { createClient } from "@supabase/supabase-js"
 
-// Placeholder - replace with your Supabase project keys
-// Free tier is plenty to start: handles auth + saving progress
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://your-project.supabase.co"
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "your-anon-key"
+// Supabase is optional. Without NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
+// the app runs in local mode: profile, progress and login are kept in the browser only.
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ""
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export function isSupabaseConfigured(url = supabaseUrl, key = supabaseAnonKey): boolean {
+  if (!url || !key) return false
+  if (url.includes("your-project") || key.includes("your-anon-key")) return false
+  try {
+    return new URL(url).protocol === "https:"
+  } catch {
+    return false
+  }
+}
 
-// Schema for future implementation:
-// Table: profiles
-// - id (uuid, pk, references auth.users)
-// - product_name, url, tagline, description, logo, twitter, launch_date, categories, long_description, pricing
-// - created_at, updated_at
-//
-// Table: submissions
-// - id, user_id, directory_id, status (todo/submitted/approved/rejected), notes, submitted_at
-//
-// Auth: email + password, or magic link, or OAuth (Twitter/Google)
-// RLS: users can only see own data
-//
-// For MVP we use localStorage, but this client is ready for upgrade.
-// To enable: set env vars in Vercel and uncomment auth in dashboard.
+// Placeholder values keep createClient from throwing in local mode; the client is only
+// used when isSupabaseConfigured() is true.
+export const supabase = createClient(
+  isSupabaseConfigured() ? supabaseUrl : "https://placeholder.supabase.co",
+  isSupabaseConfigured() ? supabaseAnonKey : "placeholder-anon-key"
+)
+
+// Schema: see supabase/migrations/001_init.sql (profiles + submissions tables with RLS).

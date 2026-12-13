@@ -33,17 +33,21 @@ export function DirectoryCard({ directory, profile, status, onStatusChange, isLo
 
   const prefillUrl = buildPrefillLink()
 
+  // Only include fields the user filled in. An uploaded logo is a huge data: URL, so leave it out.
+  const copyText = [
+    ["Name", profile.name],
+    ["URL", profile.url],
+    ["Tagline", profile.tagline],
+    ["Description", profile.description],
+    ["Long Description", profile.longDescription],
+    ["Categories", profile.categories],
+    ["Twitter", profile.twitter],
+    ["Pricing", profile.pricing],
+    ["Logo", profile.logo && !profile.logo.startsWith("data:") ? profile.logo : ""],
+  ].filter(([, v]) => v && v.trim()).map(([k, v]) => `${k}: ${v}`).join("\n")
+
   const copyBlock = async () => {
-    const text = `Name: ${profile.name}
-URL: ${profile.url}
-Tagline: ${profile.tagline}
-Description: ${profile.description}
-Long Description: ${profile.longDescription}
-Categories: ${profile.categories}
-Twitter: ${profile.twitter}
-Pricing: ${profile.pricing}
-Logo: ${profile.logo}`
-    const ok = await copyToClipboard(text)
+    const ok = await copyToClipboard(copyText)
     if (ok) {
       setCopied("block")
       setTimeout(() => setCopied(null), 2000)
@@ -71,7 +75,8 @@ Logo: ${profile.logo}`
       return
     }
     const url = directory.type === "prefill" ? prefillUrl : directory.submitUrl
-    window.open(url, "_blank")
+    const win = window.open(url, "_blank")
+    if (win) win.opener = null
   }
 
   return (
@@ -111,7 +116,7 @@ Logo: ${profile.logo}`
           <Button size="sm" className="flex-1 h-8 bg-black text-white hover:bg-black/90" onClick={handleSubmitClick}>
             <ExternalLink className="h-3 w-3 mr-1" />{directory.type === "prefill" ? "1-Click Submit" : "Open Form"}
           </Button>
-          <Button size="sm" variant="outline" className="h-8 px-2" onClick={directory.type === "prefill" ? copyLink : copyBlock} disabled={isLocked}>
+          <Button size="sm" variant="outline" className="h-8 px-2" onClick={directory.type === "prefill" ? copyLink : copyBlock} disabled={isLocked} title={directory.type === "prefill" ? "Copy pre-filled link" : "Copy all your details"} aria-label={directory.type === "prefill" ? "Copy pre-filled link" : "Copy all your details"}>
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
           </Button>
         </div>
@@ -119,12 +124,7 @@ Logo: ${profile.logo}`
         {directory.type === "copy-paste" && (
           <details className="mt-3">
             <summary className="text-xs cursor-pointer text-muted-foreground hover:text-black">Show copy-paste block</summary>
-            <pre className="mt-2 text-[11px] bg-zinc-50 p-3 rounded border overflow-auto whitespace-pre-wrap">
-{`Name: ${profile.name}
-URL: ${profile.url}
-Tagline: ${profile.tagline}
-Description: ${profile.description}`}
-            </pre>
+            <pre className="mt-2 text-[11px] bg-zinc-50 p-3 rounded border overflow-auto whitespace-pre-wrap max-h-48">{copyText}</pre>
           </details>
         )}
 
