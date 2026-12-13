@@ -103,3 +103,21 @@ describe('Dashboard controls have accessible names', () => {
     }
   })
 })
+
+describe('Status tracking', () => {
+  it('saves each change and keeps earlier ones', () => {
+    const c = render(<DashboardView profile={profile} />)
+    const selects = () => Array.from(c.querySelectorAll('select[aria-label^="Status for"]')) as HTMLSelectElement[]
+    const change = (el: HTMLSelectElement, value: string) => act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      setter.call(el, value)
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    change(selects()[0], 'submitted')
+    change(selects()[1], 'approved')
+    const saved = JSON.parse(localStorage.getItem('launchlist_statuses')!)
+    expect(saved[directories[0].id]).toBe('submitted')
+    expect(saved[directories[1].id]).toBe('approved')
+    expect(selects()[0].value).toBe('submitted')
+  })
+})

@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState, useMemo } from "react"
+import { useCallback, useEffect, useState, useMemo } from "react"
 import { directories, tierInfo, Tier, totalTimeSaved } from "@/lib/directories"
 import { ProductProfile, generatePrefillUrl, isPaidUser, setPaidUser, FREE_DIRECTORY_LIMIT, slugify } from "@/lib/utils"
 import { startCheckout } from "@/lib/stripe"
@@ -12,6 +12,11 @@ import { PaywallDialog } from "@/components/paywall-dialog"
 import { Search, Filter, Trophy, Rocket, CheckCircle, Clock, BarChart3, ExternalLink, Lock } from "lucide-react"
 
 type Status = "todo" | "submitted" | "approved" | "rejected"
+
+// Directories a free user can open: the first FREE_DIRECTORY_LIMIT in the list. Computed once
+// instead of searching the whole list for every card on every render.
+const freeIds = new Set(directories.slice(0, FREE_DIRECTORY_LIMIT).map(d => d.id))
+const TIERS: Tier[] = ["giants", "saas-ai", "indie-dev", "niche"]
 
 export function DashboardView({ profile }: { profile: ProductProfile }) {
   const [statuses, setStatuses] = useState<Record<string, Status>>({})
@@ -37,10 +42,17 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
     localStorage.setItem("launchlist_statuses", JSON.stringify(newStatuses))
   }
 
-  const handleStatusChange = (id: string, status: Status) => {
-    const updated = { ...statuses, [id]: status }
-    saveStatuses(updated)
-  }
+  // Stable callbacks so memoized cards only re-render when their own data changes.
+  const handleStatusChange = useCallback((id: string, status: Status) => {
+    setStatuses(prev => {
+      const updated = { ...prev, [id]: status }
+      localStorage.setItem("launchlist_statuses", JSON.stringify(updated))
+      return updated
+    })
+  }, [])
+
+  const openPaywall = useCallback(() => setShowPaywall(true), [])
+  const closePaywall = useCallback(() => setShowPaywall(false), [])
 
   const unlockLocally = () => {
     setPaid(true)
@@ -65,7 +77,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
     setCheckoutState({ busy: false, error: result.message })
   }
 
-  const isUnlocked = (id: string) => paid || directories.findIndex(d => d.id === id) < FREE_DIRECTORY_LIMIT
+  const isUnlocked = (id: string) => paid || freeIds.has(id)
 
   const handleBulkOpen = () => {
     const todoPrefill = filtered.filter(d => (statuses[d.id] || "todo") === "todo" && d.type === "prefill")
@@ -98,14 +110,21 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
   }
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
     return directories.filter(d => {
       if (tierFilter !== "all" && d.tier !== tierFilter) return false
       if (typeFilter !== "all" && d.type !== typeFilter) return false
-      if (search && !d.name.toLowerCase().includes(search.toLowerCase()) && !d.description.toLowerCase().includes(search.toLowerCase())) return false
+      if (q && !d.name.toLowerCase().includes(q) && !d.description.toLowerCase().includes(q)) return false
       if (showOnlyTodo && (statuses[d.id] && statuses[d.id] !== "todo")) return false
       return true
     })
   }, [search, tierFilter, typeFilter, statuses, showOnlyTodo])
+
+  const byTier = useMemo(() => {
+    const groups: Record<Tier, typeof directories> = { giants: [], "saas-ai": [], "indie-dev": [], niche: [] }
+    for (const d of filtered) groups[d.tier].push(d)
+    return groups
+  }, [filtered])
 
   const stats = useMemo(() => {
     const vals = Object.values(statuses)
@@ -143,7 +162,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
               <span><strong>Free plan:</strong> the first {freeLimit} directories (Tier 1 giants) are unlocked. <strong>Unlock all {stats.total} for $69 lifetime.</strong></span>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" className="bg-black text-white" onClick={() => setShowPaywall(true)}>Unlock all</Button>
+              <Button size="sm" className="bg-black text-white" onClick={openPaywall}>Unlock all</Button>
             </div>
           </CardContent>
         </Card>
@@ -187,8 +206,8 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
       </Card>
 
       {/* Tier groups */}
-      {(["giants", "saas-ai", "indie-dev", "niche"] as Tier[]).filter(t => tierFilter === "all" || tierFilter === t).map((tier, tierIndex) => {
-        const tierDirs = filtered.filter(d => d.tier === tier)
+      {TIERS.filter(t => tierFilter === "all" || tierFilter === t).map(tier => {
+        const tierDirs = byTier[tier]
         if (tierDirs.length === 0) return null
         const info = tierInfo[tier]
         return (
@@ -203,7 +222,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
               {tierDirs.map((dir) => {
                 const isLocked = !isUnlocked(dir.id)
                 return (
-                  <DirectoryCard key={dir.id} directory={dir} profile={profile} status={statuses[dir.id] || "todo"} onStatusChange={handleStatusChange} isLocked={isLocked} onLockedClick={() => setShowPaywall(true)} />
+                  <DirectoryCard key={dir.id} directory={dir} profile={profile} status={statuses[dir.id] || "todo"} onStatusChange={handleStatusChange} isLocked={isLocked} onLockedClick={openPaywall} />
                 )
               })}
             </div>
@@ -215,7 +234,7 @@ export function DashboardView({ profile }: { profile: ProductProfile }) {
         <Card><CardContent className="p-12 text-center text-muted-foreground space-y-3"><p>No directories match your filters.</p><Button variant="outline" size="sm" onClick={() => { setSearch(""); setTierFilter("all"); setTypeFilter("all"); setShowOnlyTodo(false) }}>Clear filters</Button></CardContent></Card>
       )}
 
-      <PaywallDialog open={showPaywall} onClose={() => setShowPaywall(false)} onUnlock={handleUnlock} busy={checkoutState.busy} error={checkoutState.error} total={stats.total} freeLimit={freeLimit} />
+      <PaywallDialog open={showPaywall} onClose={closePaywall} onUnlock={handleUnlock} busy={checkoutState.busy} error={checkoutState.error} total={stats.total} freeLimit={freeLimit} />
 
       {/* Bulk actions */}
       <Card className="bg-black text-white">

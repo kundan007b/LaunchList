@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const savedProfile = { name: 'Acme', url: 'https://acme.io', tagline: 'Fast stuff', description: 'Acme makes analytics simple for small teams.' }
 
-let errors: ReturnType<typeof vi.spyOn>
+let errors: any
 beforeEach(() => { localStorage.clear(); document.body.innerHTML = ''; errors = vi.spyOn(console, 'error').mockImplementation(() => {}) })
 afterEach(() => { errors.mockRestore() })
 
@@ -28,7 +28,7 @@ async function hydrate(el: React.ReactElement) {
   div.innerHTML = html
   document.body.appendChild(div)
   await act(async () => { hydrateRoot(div, el) })
-  const messages = errors.mock.calls.map(c => String(c[0])).filter(m => !m.includes('ReactDOMTestUtils.act'))
+  const messages = errors.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => !m.includes('ReactDOMTestUtils.act'))
   return { div, messages }
 }
 

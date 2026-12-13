@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useState } from "react"
-import { ProfileForm } from "@/components/profile-form"
+import dynamic from "next/dynamic"
 import { DashboardView } from "@/components/dashboard"
 import { ProductProfile, isPaidReturn, setPaidUser, withProfileDefaults } from "@/lib/utils"
 import { verifyPayment } from "@/lib/stripe"
@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import Link from "next/link"
 import { ArrowLeft, Settings } from "lucide-react"
+
+// The profile form is only needed for first-time visitors and when editing, so returning
+// visitors don't download it up front.
+const ProfileForm = dynamic(() => import("@/components/profile-form").then(m => m.ProfileForm), {
+  loading: () => <div className="h-96 rounded-xl border bg-zinc-50 animate-pulse" aria-label="Loading profile form" />,
+})
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<ProductProfile | null>(null)

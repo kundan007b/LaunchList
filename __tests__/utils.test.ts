@@ -89,3 +89,11 @@ describe('withProfileDefaults', () => {
     expect(withProfileDefaults(null)).toEqual(emptyProfile)
   })
 })
+
+describe('buildCopyText', () => {
+  it('lists only filled fields and leaves out uploaded (data:) logos', async () => {
+    const { buildCopyText } = await import('../components/directory-card')
+    const text = buildCopyText(withProfileDefaults({ name: 'Acme', url: 'https://acme.io', logo: 'data:image/png;base64,AAAA' }))
+    expect(text).toBe('Name: Acme\nURL: https://acme.io')
+  })
+})

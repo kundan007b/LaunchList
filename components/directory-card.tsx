@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ExternalLink, Copy, Check, Clock, Sparkles, Link2, Lock } from "lucide-react"
-import { useState } from "react"
+import { memo, useMemo, useState } from "react"
 
 interface Props {
   directory: Directory;
@@ -16,35 +16,13 @@ interface Props {
   onLockedClick?: () => void;
 }
 
-export function DirectoryCard({ directory, profile, status, onStatusChange, isLocked, onLockedClick }: Props) {
+/** One directory in the dashboard. Memoized: with 100+ cards, typing in the search box or
+ * changing one status should not rebuild every card. */
+export const DirectoryCard = memo(function DirectoryCard({ directory, profile, status, onStatusChange, isLocked, onLockedClick }: Props) {
   const [copied, setCopied] = useState<string | null>(null)
 
-  const buildPrefillLink = () => {
-    if (directory.type !== "prefill" || !directory.paramMapping) return directory.submitUrl
-    const params: Record<string, string> = {
-      name: profile.name,
-      url: profile.url,
-      tagline: profile.tagline,
-      description: profile.description,
-      longDescription: profile.longDescription,
-    }
-    return generatePrefillUrl(directory.submitUrl, params, directory.paramMapping)
-  }
-
-  const prefillUrl = buildPrefillLink()
-
-  // Only include fields the user filled in. An uploaded logo is a huge data: URL, so leave it out.
-  const copyText = [
-    ["Name", profile.name],
-    ["URL", profile.url],
-    ["Tagline", profile.tagline],
-    ["Description", profile.description],
-    ["Long Description", profile.longDescription],
-    ["Categories", profile.categories],
-    ["Twitter", profile.twitter],
-    ["Pricing", profile.pricing],
-    ["Logo", profile.logo && !profile.logo.startsWith("data:") ? profile.logo : ""],
-  ].filter(([, v]) => v && v.trim()).map(([k, v]) => `${k}: ${v}`).join("\n")
+  const prefillUrl = useMemo(() => buildPrefillLink(directory, profile), [directory, profile])
+  const copyText = useMemo(() => buildCopyText(profile), [profile])
 
   const copyBlock = async () => {
     const ok = await copyToClipboard(copyText)
@@ -137,4 +115,31 @@ export function DirectoryCard({ directory, profile, status, onStatusChange, isLo
       </CardContent>
     </Card>
   )
+})
+
+function buildPrefillLink(directory: Directory, profile: ProfileType): string {
+  if (directory.type !== "prefill" || !directory.paramMapping) return directory.submitUrl
+  const params: Record<string, string> = {
+    name: profile.name,
+    url: profile.url,
+    tagline: profile.tagline,
+    description: profile.description,
+    longDescription: profile.longDescription,
+  }
+  return generatePrefillUrl(directory.submitUrl, params, directory.paramMapping)
+}
+
+/** The copy-paste block: only fields the user filled in. An uploaded logo is a huge data: URL, so it is left out. */
+export function buildCopyText(profile: ProfileType): string {
+  return [
+    ["Name", profile.name],
+    ["URL", profile.url],
+    ["Tagline", profile.tagline],
+    ["Description", profile.description],
+    ["Long Description", profile.longDescription],
+    ["Categories", profile.categories],
+    ["Twitter", profile.twitter],
+    ["Pricing", profile.pricing],
+    ["Logo", profile.logo && !profile.logo.startsWith("data:") ? profile.logo : ""],
+  ].filter(([, v]) => v && v.trim()).map(([k, v]) => `${k}: ${v}`).join("\n")
 }
