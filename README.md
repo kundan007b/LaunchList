@@ -39,8 +39,9 @@ and a test payment, step by step.
 1. **Fill your profile.** Only name, URL, tagline and short description are required. Press **See example** to see a filled one, or **Draft text** to get editable starter text for the tagline and descriptions.
 2. **Open the dashboard** (`/dashboard`). Start with Tier 1. Press **1-Click Submit** or **Open Form** on a card, send the form on the directory's site, then set the card to **Submitted**.
    **Next up** above the list always points at the next directory to do.
-3. **Bulk Open** opens the next 5 unlocked 1-Click links in new tabs. If only one tab opens, allow pop-ups for the site.
-4. **Export Progress** downloads a JSON backup and **Import Backup** restores it. Progress lives in your browser, so export before clearing browser data or switching computers.
+3. **Bulk Open** opens the next 5 unlocked 1-Click links in new tabs. If only one tab opens, allow pop-ups for the site. After sending the forms, press **Mark these Submitted** to update them all at once.
+4. **Track your backlinks.** When a listing goes live, paste its address on the card. LaunchList checks the page for a link to your site, says whether it is dofollow or nofollow, and moves the card to Approved by itself. Listings are re-checked once a day when you open the dashboard, so you hear about links that disappear. The **Backlinks** panel lists what needs you (follow-ups after 14 days, lost links, missing listing addresses) and downloads a **CSV report** and **calendar reminders** for follow-ups.
+5. **Export Progress** downloads a JSON backup and **Import Backup** restores it. Progress lives in your browser, so export before clearing browser data or switching computers.
 
 The free plan unlocks the first 5 directories. Unlocking all of them costs $69 once.
 
@@ -70,6 +71,7 @@ To see which settings the server picked up, open `/api/health` in your browser: 
 | `npm run lint` | Check the code style |
 | `npm run typecheck` | Check TypeScript types |
 | `npm run check` | All of the above plus a production build: run before deploying |
+| `npm run check:directories` | Opens every directory's submit page and lists dead or moved ones (needs Node 22.18+ and internet; add `-- --out report.md` to save the report) |
 | `npm run build` then `npm start` | Production build and server (port 3000, or `PORT`) |
 
 Deploy to Vercel with `vercel --prod` and add the same settings as environment variables there.
