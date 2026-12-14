@@ -4,8 +4,10 @@ import { ProductProfile as ProfileType, generatePrefillUrl, copyToClipboard } fr
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ExternalLink, Copy, Check, Clock, Sparkles, Link2, Lock } from "lucide-react"
-import { memo, useMemo, useState } from "react"
+import { ExternalLink, Copy, Check, Clock, Sparkles, Link2, Lock, RefreshCw, Search } from "lucide-react"
+import { memo, useEffect, useMemo, useState } from "react"
+import { allowedListingHosts, validateListingUrl } from "@/lib/backlinks"
+import type { TrackingEntry } from "@/lib/tracking"
 
 interface Props {
   directory: Directory;
@@ -14,11 +16,18 @@ interface Props {
   onStatusChange: (id: string, status: Props["status"]) => void;
   isLocked?: boolean;
   onLockedClick?: () => void;
+  /** Listing address and last backlink check for this directory. */
+  tracking?: TrackingEntry;
+  /** Saves the listing address (already checked to be on the directory's site). */
+  onListingUrlSave?: (id: string, url: string) => void;
+  /** Checks this listing for a backlink now. */
+  onCheck?: (id: string) => void;
+  checking?: boolean;
 }
 
 /** One directory in the dashboard. Memoized: with 100+ cards, typing in the search box or
  * changing one status should not rebuild every card. */
-export const DirectoryCard = memo(function DirectoryCard({ directory, profile, status, onStatusChange, isLocked, onLockedClick }: Props) {
+export const DirectoryCard = memo(function DirectoryCard({ directory, profile, status, onStatusChange, isLocked, onLockedClick, tracking, onListingUrlSave, onCheck, checking }: Props) {
   const [copied, setCopied] = useState<string | null>(null)
 
   const prefillUrl = useMemo(() => buildPrefillLink(directory, profile), [directory, profile])
@@ -106,6 +115,10 @@ export const DirectoryCard = memo(function DirectoryCard({ directory, profile, s
           </details>
         )}
 
+        {(status === "submitted" || status === "approved") && !isLocked && (
+          <BacklinkPanel directory={directory} productName={profile.name} tracking={tracking} onSave={onListingUrlSave} onCheck={onCheck} checking={checking} />
+        )}
+
         {directory.type === "prefill" && (
           <details className="mt-2">
             <summary className="text-[11px] cursor-pointer text-muted-foreground">Prefill URL preview</summary>
@@ -116,6 +129,80 @@ export const DirectoryCard = memo(function DirectoryCard({ directory, profile, s
     </Card>
   )
 })
+
+const BADGES: Record<string, { label: string; className: string }> = {
+  dofollow: { label: "Live · dofollow", className: "bg-green-100 text-green-800" },
+  nofollow: { label: "Live · nofollow", className: "bg-amber-100 text-amber-900" },
+  missing: { label: "No link found", className: "bg-red-100 text-red-800" },
+  unreachable: { label: "Check by hand", className: "bg-zinc-200 text-zinc-800" },
+  invalid: { label: "Fix the address", className: "bg-red-100 text-red-800" },
+  unchecked: { label: "Not checked yet", className: "bg-zinc-100 text-zinc-700" },
+}
+
+function badgeFor(entry?: TrackingEntry) {
+  const b = entry?.backlink
+  if (!b) return BADGES.unchecked
+  if (b.status === "live") return b.dofollow ? BADGES.dofollow : BADGES.nofollow
+  return BADGES[b.status]
+}
+
+/** Listing address + backlink status, shown once a card is Submitted or Approved. */
+function BacklinkPanel({ directory, productName, tracking, onSave, onCheck, checking }: {
+  directory: Directory; productName: string; tracking?: TrackingEntry
+  onSave?: (id: string, url: string) => void; onCheck?: (id: string) => void; checking?: boolean
+}) {
+  const saved = tracking?.listingUrl || ""
+  const [draft, setDraft] = useState(saved)
+  const [error, setError] = useState("")
+  useEffect(() => { setDraft(saved) }, [saved])
+  const hosts = useMemo(() => allowedListingHosts(directory), [directory])
+
+  const commit = () => {
+    const value = draft.trim()
+    if (value === saved) { setError(""); return }
+    if (!value) { setError(""); onSave?.(directory.id, ""); return }
+    const result = validateListingUrl(value, hosts)
+    if (!result.ok) { setError(result.error); return }
+    setError("")
+    setDraft(result.url)
+    onSave?.(directory.id, result.url)
+  }
+
+  const badge = badgeFor(tracking)
+  const b = tracking?.backlink
+  const findUrl = `https://www.google.com/search?q=${encodeURIComponent(`site:${hosts[0] || directory.url} "${productName}"`)}`
+
+  return (
+    <div className="mt-3 rounded border bg-zinc-50 p-2 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium">Backlink</span>
+        <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${badge.className}`}>{badge.label}</span>
+      </div>
+      <div className="flex gap-1">
+        <input
+          type="url"
+          inputMode="url"
+          aria-label={`Listing URL for ${directory.name}`}
+          placeholder={`Your listing on ${hosts[0] || "the directory"}`}
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); commit() } }}
+          className="flex-1 min-w-0 text-[11px] border rounded px-2 py-1 bg-white"
+        />
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!saved || checking} onClick={() => onCheck?.(directory.id)} aria-label={`Check backlink on ${directory.name}`} title="Check the listing page for a link to your site">
+          <RefreshCw className={`h-3 w-3 ${checking ? "animate-spin" : ""}`} aria-hidden="true" />
+        </Button>
+      </div>
+      {error && <p role="alert" className="text-[11px] text-red-700">{error}</p>}
+      {b ? (
+        <p className="text-[11px] text-muted-foreground">{b.message} <span className="whitespace-nowrap">Checked {new Date(b.checkedAt).toLocaleDateString()}.</span></p>
+      ) : !saved ? (
+        <p className="text-[11px] text-muted-foreground">When your listing is up, paste its address and LaunchList checks the link for you every day.{productName ? <> <a href={findUrl} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-0.5"><Search className="h-3 w-3" aria-hidden="true" />Find it</a></> : null}</p>
+      ) : null}
+    </div>
+  )
+}
 
 function buildPrefillLink(directory: Directory, profile: ProfileType): string {
   if (directory.type !== "prefill" || !directory.paramMapping) return directory.submitUrl

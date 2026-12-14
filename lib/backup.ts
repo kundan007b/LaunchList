@@ -1,4 +1,5 @@
 import { ProductProfile, emptyProfile } from "./utils"
+import { sanitizeTracking, type Tracking } from "./tracking"
 
 export type DirectoryStatus = "todo" | "submitted" | "approved" | "rejected"
 const STATUSES = new Set<DirectoryStatus>(["todo", "submitted", "approved", "rejected"])
@@ -10,7 +11,7 @@ const STATUSES = new Set<DirectoryStatus>(["todo", "submitted", "approved", "rej
 export function parseBackup(
   text: string,
   knownIds: Set<string>
-): { profile: ProductProfile; statuses: Record<string, DirectoryStatus>; skipped: number } | { error: string } {
+): { profile: ProductProfile; statuses: Record<string, DirectoryStatus>; tracking: Tracking; skipped: number } | { error: string } {
   let data: any
   try {
     data = JSON.parse(text)
@@ -33,5 +34,7 @@ export function parseBackup(
       else skipped++
     }
   }
-  return { profile, statuses, skipped }
+  // Listing addresses and backlink checks (added in a later version; older backups have none).
+  const tracking = sanitizeTracking(data.tracking, knownIds)
+  return { profile, statuses, tracking, skipped }
 }
